@@ -269,6 +269,15 @@ public final class NiveauxModule implements Listener, CommandExecutor {
             sender.sendMessage("Seul un joueur a un niveau.");
             return true;
         }
+        // /niveau barre F|E|D : changer le style de sa barre de niveau (les 3 maquettes choisies par Meox, 01/12)
+        if (args.length >= 1 && args[0].equalsIgnoreCase("barre")) {
+            if (args.length >= 2 && NiveauHud.setStyle(p, args[1])) {
+                p.sendMessage(text("Barre de niveau : style " + args[1].toUpperCase() + ".", GREEN));
+            } else {
+                p.sendMessage(text("Les styles : /niveau barre F, /niveau barre E ou /niveau barre D", GRAY));
+            }
+            return true;
+        }
         long[] l = levelOf(xp.getOrDefault(p.getUniqueId(), 0L));
         int next = (int) l[0] + 1;
         p.sendMessage(text("★ Niveau Blockoxia : ", GOLD).append(text(String.valueOf(l[0]), WHITE).decorate(TextDecoration.BOLD)));

@@ -15,23 +15,21 @@ import org.bukkit.plugin.java.JavaPlugin;
 /** LA BARRE DE NIVEAU DU HUB (Meox, 01/12 : "toujours pas de LVL bar UI" : en creatif, le jeu cache sa barre d'XP).
  * Notre propre barre, dessinee par le pack (polices blockoxia:hud et blockoxia:hud_texte, voir hud_files dans
  * Blockoxia_Pack/construire_pack.py) et envoyee dans le texte d'action : elle se voit dans TOUS les modes de jeu,
- * pile a la place de la barre d'XP. Au MILIEU de la barre (coupee en deux, comme Paladium), "LV.12" en police pixel
- * (un reflet le traverse) ; il ne touche ni les coeurs ni la nourriture. La barre va du rouge
- * emeraude a l'or, un reflet la balaie toutes les 2,4 secondes.
+ * pile a la place de la barre d'XP. Verte en 3D, un reflet la balaie ; "LV.12" dans notre police pixel, blanc avec un
+ * relief vert, au MILIEU de la barre coupee en deux (comme Paladium) : il ne touche ni les coeurs ni la nourriture.
+ * 3 styles, les maquettes choisies par Meox : F (par defaut), E (le vide transparent), D (lime, plus fine) ; chacun
+ * change le sien : /niveau barre F|E|D.
  * Un autre message d'action (une quete, un decor pose...) passe d'abord : pause(joueur, duree) laisse la place.
- * LES CODES SONT AUSSI DANS LE PACK (HUD_FIRST, HUD_LEVELS, HUD_FRAMES, HUD_SPACES) : les changer des deux cotes. */
+ * LES CODES SONT AUSSI DANS LE PACK (HUD_STYLES, HUD_GAPS, hud_bar_code...) : les changer des deux cotes. */
 public final class NiveauHud {
     private static final Key BAR_FONT = Key.key("blockoxia", "hud");
     private static final Key TEXT_FONT = Key.key("blockoxia", "hud_texte");
     private static final int LEVELS = 37, FRAMES = 8;
-    // COMME PALADIUM (Meox, 01/12) : "LVL 12" au milieu de la barre, coupee en deux ; une barre par nombre de chiffres
-    private static final int[] BAR_FIRST = {0xE400, 0xE800, 0xEC00};
     private static final int BAR_ADVANCE = 183;            // 182 pixels + 1 d'espace (police bitmap)
-    // "LV.12" en police pixel (Silkscreen Bold), comme Paladium, SANS contour (Meox, 01/12) : "LV." 16 px et chaque
-    // chiffre 5 px (+ 1 d'espace : les lettres restent separees d'1 pixel, c'est compact)
-    private static final int LVL_ADVANCE = 17, DIGIT_ADVANCE = 6, TIGHT = 0;
-    private static final int LVL_FIRST = 0xE500, DIGIT_FIRST = 0xE510;         // le texte Montserrat du pack
+    private static final int LV_ADVANCE = 15, DIGIT_ADVANCE = 6;   // "LV." 14 px, un chiffre 5 px (+ 1 d'espace)
+    public static final String STYLES = "FED";            // l'ordre des codes du pack
     private static final Map<UUID, Long> PAUSED = new ConcurrentHashMap<>();
+    private static final Map<UUID, Integer> STYLE = new ConcurrentHashMap<>();
 
     private final JavaPlugin plugin;
     private final NiveauxModule niveaux;
@@ -45,6 +43,16 @@ public final class NiveauHud {
     /** Laisse la place a un autre message d'action pendant "millis" (sinon la barre l'effacerait aussitot). */
     public static void pause(Player p, long millis) {
         PAUSED.put(p.getUniqueId(), System.currentTimeMillis() + millis);
+    }
+
+    /** Le style de barre de ce joueur : "F", "E" ou "D". Rend false si la lettre n'existe pas. */
+    static boolean setStyle(Player p, String letter) {
+        int i = STYLES.indexOf(letter.toUpperCase());
+        if (letter.length() != 1 || i < 0) {
+            return false;
+        }
+        STYLE.put(p.getUniqueId(), i);
+        return true;
     }
 
     void enable() {
@@ -66,11 +74,12 @@ public final class NiveauHud {
                 PAUSED.remove(p.getUniqueId());
             }
             long[] l = niveaux.progress(p.getUniqueId());
-            p.sendActionBar(bar((int) l[0], (double) l[1] / Math.max(1, l[2]), tick));
+            int style = STYLE.getOrDefault(p.getUniqueId(), 0);
+            p.sendActionBar(bar((int) l[0], (double) l[1] / Math.max(1, l[2]), tick, style));
         }
     }
 
-    /** Un decalage horizontal de "px" pixels (negatif : a gauche), avec les espaces de la police blockoxia:hud. */
+    /** Un decalage horizontal de "px" pixels (negatif : a gauche), avec les espaces du pack. */
     private static String space(int px) {
         StringBuilder sb = new StringBuilder();
         int base = px < 0 ? 0xF801 : 0xF811;
@@ -84,28 +93,26 @@ public final class NiveauHud {
         return sb.toString();
     }
 
-    static Component bar(int level, double progress, int tick) {
-        int lvlFirst = LVL_FIRST, digitFirst = DIGIT_FIRST;
+    static Component bar(int level, double progress, int tick, int style) {
         int fill = (int) Math.max(0, Math.min(LEVELS - 1, Math.floor(progress * (LEVELS - 1))));
         int cycle = tick % 16;                                   // 8 images de reflet, puis une pause
         int frame = cycle < FRAMES ? cycle : 0;
         String number = String.valueOf(level);
-        int textWidth = LVL_ADVANCE + (DIGIT_ADVANCE - TIGHT) * number.length();
-        int barFirst = BAR_FIRST[Math.min(number.length(), 3) - 1];
+        int variant = Math.min(number.length(), 3) - 1;          // la coupure faite pour 1, 2 ou 3 chiffres
+        int barCode = 0xE000 + (style * 3 + variant) * 0x130 + fill * FRAMES + frame;
+        int textWidth = LV_ADVANCE + DIGIT_ADVANCE * number.length();
         int half = textWidth / 2;
         // tout le texte a une largeur nulle : la barre part a 91 pixels a gauche du centre (comme celle du jeu), puis
-        // on revient sous le centre pour ecrire "LVL 12" centre au-dessus, et on revient au centre a la fin
+        // on revient sous le centre pour ecrire "LV.12" centre dans la coupure, et on revient au centre a la fin
         TextComponent.Builder out = Component.text();
-        out.append(Component.text(space(-91) + (char) (barFirst + fill * FRAMES + frame) + space(-(BAR_ADVANCE - 91) - half))
+        out.append(Component.text(space(-91) + (char) barCode + space(-(BAR_ADVANCE - 91) - half))
                 .font(BAR_FONT).color(NamedTextColor.WHITE).shadowColor(ShadowColor.none()));
-        // "LV." en pixel, un reflet le traverse (8 images) ; puis les chiffres
-        StringBuilder digits = new StringBuilder();
+        StringBuilder text = new StringBuilder().append((char) (0xE500 + style));
         for (int i = 0; i < number.length(); i++) {
-            digits.append(space(-TIGHT)).append((char) (digitFirst + (number.charAt(i) - '0')));
+            text.append((char) (0xE510 + style * 10 + (number.charAt(i) - '0')));
         }
-        out.append(Component.text(String.valueOf((char) (lvlFirst + (tick / 2) % FRAMES))).font(TEXT_FONT)
-                .color(NamedTextColor.WHITE).shadowColor(ShadowColor.none()));
-        out.append(Component.text(digits.toString()).font(TEXT_FONT).color(NamedTextColor.WHITE).shadowColor(ShadowColor.none()));
+        out.append(Component.text(text.toString()).font(TEXT_FONT).color(NamedTextColor.WHITE)
+                .shadowColor(ShadowColor.none()));
         out.append(Component.text(space(-(textWidth - half))).font(BAR_FONT));
         return out.build();
     }

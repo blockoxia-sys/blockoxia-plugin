@@ -29,8 +29,9 @@ import org.bukkit.util.Vector;
  * pas 100 blocs pour aller voir un PNJ). On marche sur une plaque d'or, on est projete en arc jusqu'au pad suivant.
  * - Les pads sont dans jump-pads.yml : ou sont les pieds, le rayon, vers quels pads ils envoient. Ajouter un pad = une
  *   ligne, sans toucher au code (la plaque d'or se pose a la main ou par le datapack du hub).
- * - Un pad n'envoie que DANS LE SENS DE LA MARCHE : on traverse une allee dans les deux sens, et un pad d'arrivee ne
- *   renvoie pas le joueur d'ou il vient.
+ * - Un pad envoie LA OU LE JOUEUR REGARDE (Meox, 01/12) : vers le pad le mieux aligne avec son regard (ceux de sa
+ *   liste, ou tout pad a moins de 70 blocs qu'il regarde vraiment) ; une allee marche donc dans les deux sens. Aucun
+ *   pad devant lui : un bond droit devant.
  * - Un pad au milieu d'une allee relance tout de suite : on enchaine les sauts.
  * - La trajectoire est calculee sur la physique du jeu (gravite 0.08 puis freinage 0.98 en hauteur, freinage 0.91 a
  *   l'horizontale, a chaque tick) : on atterrit sur la cible. Si le joueur se deporte en vol (touches), l'arrivee compte
@@ -158,17 +159,21 @@ public final class HubPad implements Listener {
             return;                                     // deja dessus : on ne se relance pas sur place
         }
         standing.put(id, here.id());
-        // le sens de la marche ; a l'arret, le sens du regard
-        Vector dir = to.toVector().subtract(e.getFrom().toVector()).setY(0);
-        if (dir.lengthSquared() < 0.0004) {
-            dir = to.getDirection().setY(0);
+        // LA OU LE JOUEUR REGARDE (Meox, 01/12 : "propulse-le la ou il regarde, dans les deux sens") ; s'il regarde
+        // droit en bas ou en haut, le sens de sa marche
+        Vector dir = to.getDirection().setY(0);
+        if (dir.lengthSquared() < 0.04) {
+            dir = to.toVector().subtract(e.getFrom().toVector()).setY(0);
         }
         if (dir.lengthSquared() < 1e-6) {
             return;
         }
-        Pad next = choose(here, dir.normalize(), 0.35);
+        dir.normalize();
+        Pad next = choose(here, dir);
         if (next != null) {
             launch(p, to, next);
+        } else {
+            boost(p, dir);                              // aucun pad devant : un saut droit devant lui
         }
     }
 
@@ -180,26 +185,52 @@ public final class HubPad implements Listener {
         last.remove(id);
     }
 
-    /** Le pad cible le plus dans le sens de dir (au moins minDot), sinon rien. */
-    private Pad choose(Pad from, Vector dir, double minDot) {
+    private static final double AUTO_RANGE = 70;     // un pad a moins de 70 blocs, meme pas dans la liste, peut etre vise
+    private static final double LISTED_DOT = 0.35, AUTO_DOT = 0.85;   // ~70 degres pour la liste, ~30 pour les autres
+
+    /** Le pad le plus dans le sens du regard : ceux de la liste du pad (large), et tous les pads proches (plus strict :
+     * il faut vraiment les regarder). Ainsi chaque allee marche dans les deux sens. Sinon rien. */
+    private Pad choose(Pad from, Vector dir) {
+        return choose(from, dir, true);
+    }
+
+    /** auto = false : seulement les pads de la liste (l'enchainement a l'atterrissage ne part pas vers un pad vise par
+     * hasard). */
+    private Pad choose(Pad from, Vector dir, boolean auto) {
         Pad best = null;
-        double bestDot = minDot;
-        for (String id : from.to()) {
-            Pad t = pads.get(id);
-            if (t == null) {
+        double bestDot = -1;
+        for (Pad t : pads.values()) {
+            if (t == from) {
                 continue;
             }
             Vector d = new Vector(t.x() - from.x(), 0, t.z() - from.z());
-            if (d.lengthSquared() < 1e-6) {
+            double dist = d.length();
+            boolean listed = from.to().contains(t.id());
+            if (dist < 2 || (!listed && (!auto || dist > AUTO_RANGE))) {
                 continue;
             }
-            double dot = d.normalize().dot(dir);
-            if (dot >= bestDot) {
+            double dot = d.multiply(1 / dist).dot(dir);
+            if (dot >= (listed ? LISTED_DOT : AUTO_DOT) && dot > bestDot) {
                 bestDot = dot;
                 best = t;
             }
         }
         return best;
+    }
+
+    /** Pas de pad dans le regard : on propulse quand meme le joueur droit devant lui (un bond, pas un vol). */
+    private void boost(Player p, Vector dir) {
+        UUID id = p.getUniqueId();
+        long now = System.currentTimeMillis();
+        Long before = last.get(id);
+        if (before != null && now - before < COOLDOWN_MS) {
+            return;
+        }
+        last.put(id, now);
+        p.setVelocity(dir.clone().multiply(1.9).setY(0.85));
+        World w = p.getWorld();
+        w.playSound(p.getLocation(), Sound.ENTITY_WIND_CHARGE_WIND_BURST, 0.8f, 1.1f);
+        w.spawnParticle(Particle.CLOUD, p.getLocation(), 18, 0.5, 0.1, 0.5, 0.06);
     }
 
     // ---------- le saut ----------
@@ -252,7 +283,7 @@ public final class HubPad implements Listener {
         }
         standing.put(p.getUniqueId(), f.target().id());
         p.getWorld().playSound(at, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.8f, 1.4f);
-        Pad next = choose(f.target(), f.dir(), 0.5);
+        Pad next = choose(f.target(), f.dir(), false);
         if (next != null) {
             last.remove(p.getUniqueId());
             launch(p, at, next);
