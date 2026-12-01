@@ -55,8 +55,12 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
     private record Part(String model, String anim, String axis, double[] pivot, double amplitude, double period) {
     }
 
-    private record Deco(String name, double centerHeight, double[] box, List<Part> parts, Particle particle,
-                        Color color, double[] zone, double perSecond, List<double[]> lights) {
+    /** scale : la taille (1 = celle de Blockbench) ; boxes : les boites de barrieres ; portal : le monde ou envoie le
+     * portail (ou null), portalMessage : ce qu'il dit s'il n'envoie nulle part (la Prison, bientot), portalZone : ou il
+     * faut entrer (unites de Blockbench). */
+    private record Deco(String name, double centerHeight, List<double[]> boxes, List<Part> parts, Particle particle,
+                        Color color, double[] zone, double perSecond, List<double[]> lights, double scale, String portal,
+                        String portalMessage, double[] portalZone) {
     }
 
     private final JavaPlugin plugin;
@@ -80,6 +84,7 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
         }
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 40L, STEP);
         Bukkit.getPluginManager().registerEvents(new BuilderWand(), plugin);
+        Bukkit.getPluginManager().registerEvents(new Portals(), plugin);
     }
 
     // ---------- les reglages ----------
@@ -155,8 +160,22 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             for (Object o : c.getList("lumiere", List.of())) {
                 lights.add(nums(o, 3, new double[]{8, 8, 8}));
             }
-            decos.put(name, new Deco(name, c.getDouble("hauteur-centre", 0.5), nums(c.getList("boite"), 6, new double[0]),
-                    parts, particle, color, zone, perSecond, lights));
+            List<double[]> boxes = new ArrayList<>();
+            double[] one = nums(c.getList("boite"), 6, new double[0]);
+            if (one.length == 6) {
+                boxes.add(one);
+            }
+            for (Object o : c.getList("boites", List.of())) {
+                double[] b = nums(o, 6, new double[0]);
+                if (b.length == 6) {
+                    boxes.add(b);
+                }
+            }
+            ConfigurationSection portal = c.getConfigurationSection("portail");
+            decos.put(name, new Deco(name, c.getDouble("hauteur-centre", 0.5), boxes, parts, particle, color, zone, perSecond,
+                    lights, c.getDouble("echelle", 1.0), portal == null ? null : portal.getString("monde"),
+                    portal == null ? null : portal.getString("message"),
+                    nums(c.getList("zone-portail"), 6, new double[0])));
         }
         plugin.getLogger().info("Decors 3D : " + decos.size());
     }
@@ -270,7 +289,12 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             ItemDisplay d = p.getWorld().spawn(at, ItemDisplay.class, e -> {
                 e.setItemStack(item);
                 e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
-                e.setViewRange(2.0f);
+                e.setViewRange((float) Math.max(2.0, 1.5 * deco.scale()));
+                if (deco.scale() != 1.0) {
+                    float s = (float) deco.scale();
+                    e.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(s, s, s),
+                            new Quaternionf()));
+                }
                 e.setPersistent(true);
                 PersistentDataContainer pdc = e.getPersistentDataContainer();
                 pdc.set(nameKey, PersistentDataType.STRING, deco.name());
@@ -287,32 +311,42 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
 
     // ---------- du repere du modele (unites de Blockbench) au monde, et retour ----------
 
-    private static Location toWorld(Location c, double mx, double my, double mz) {
+    /** Un point du modele (unites de Blockbench) dans le monde : centre 8, 8, 8 sur l'entite, tourne et agrandi. */
+    private static Location toWorld(Location c, double mx, double my, double mz, double scale) {
         double rad = Math.toRadians(c.getYaw());
-        double x = (mx - 8) / 16, y = (my - 8) / 16, z = (mz - 8) / 16;
+        double x = (mx - 8) / 16 * scale, y = (my - 8) / 16 * scale, z = (mz - 8) / 16 * scale;
         return new Location(c.getWorld(), c.getX() + x * Math.cos(rad) - z * Math.sin(rad), c.getY() + y,
                 c.getZ() + x * Math.sin(rad) + z * Math.cos(rad));
     }
 
-    /** Les barrieres (chaque bloc vide dont le centre tombe dans la boite du modele) et les blocs de lumiere. */
-    private void placeBlocks(ItemDisplay d, Deco deco) {
-        Location c = d.getLocation();
+    /** Un point du monde ramene dans le repere du modele (l'inverse de toWorld). */
+    private static double[] toModel(Location c, double wx, double wy, double wz, double scale) {
         double rad = Math.toRadians(c.getYaw());
         double cos = Math.cos(rad), sin = Math.sin(rad);
+        double x = wx - c.getX(), y = wy - c.getY(), z = wz - c.getZ();
+        return new double[]{(x * cos + z * sin) / scale * 16 + 8, y / scale * 16 + 8, (-x * sin + z * cos) / scale * 16 + 8};
+    }
+
+    private static boolean inside(double[] m, double[] b) {
+        return m[0] >= b[0] && m[0] <= b[3] && m[1] >= b[1] && m[1] <= b[4] && m[2] >= b[2] && m[2] <= b[5];
+    }
+
+    /** Les barrieres (chaque bloc vide dont le centre tombe dans une boite du modele) et les blocs de lumiere. */
+    private void placeBlocks(ItemDisplay d, Deco deco) {
+        Location c = d.getLocation();
         StringBuilder done = new StringBuilder();
-        double[] b = deco.box();
-        if (b.length == 6) {
-            for (int dx = -4; dx <= 4; dx++) {
-                for (int dz = -4; dz <= 4; dz++) {
-                    for (int dy = -3; dy <= 3; dy++) {
+        int r = (int) Math.ceil(2.5 * deco.scale()) + 1;
+        if (!deco.boxes().isEmpty()) {
+            for (int dx = -r; dx <= r; dx++) {
+                for (int dz = -r; dz <= r; dz++) {
+                    for (int dy = -r; dy <= r; dy++) {
                         Block block = c.getWorld().getBlockAt(c.getBlockX() + dx, c.getBlockY() + dy, c.getBlockZ() + dz);
-                        double wx = block.getX() + 0.5 - c.getX(), wy = block.getY() + 0.5 - c.getY();
-                        double wz = block.getZ() + 0.5 - c.getZ();
-                        double ux = (wx * cos + wz * sin) * 16 + 8, uy = wy * 16 + 8, uz = (-wx * sin + wz * cos) * 16 + 8;
-                        if (ux < b[0] || ux > b[3] || uy < b[1] || uy > b[4] || uz < b[2] || uz > b[5]) {
-                            continue;
+                        double[] m = toModel(c, block.getX() + 0.5, block.getY() + 0.5, block.getZ() + 0.5, deco.scale());
+                        boolean in = false;
+                        for (double[] b : deco.boxes()) {
+                            in |= inside(m, b);
                         }
-                        if (block.getType() == Material.AIR) {
+                        if (in && block.getType() == Material.AIR) {
                             block.setType(Material.BARRIER, false);
                             done.append(block.getX()).append(',').append(block.getY()).append(',').append(block.getZ()).append(';');
                         }
@@ -321,7 +355,7 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             }
         }
         for (double[] l : deco.lights()) {
-            Block block = toWorld(c, l[0], l[1], l[2]).getBlock();
+            Block block = toWorld(c, l[0], l[1], l[2], deco.scale()).getBlock();
             if (block.getType() == Material.AIR) {
                 block.setType(Material.LIGHT, false);
                 done.append(block.getX()).append(',').append(block.getY()).append(',').append(block.getZ()).append(';');
@@ -398,7 +432,15 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             Map.entry("fanion", "Fanion"), Map.entry("lampadaire", "Lampadaire"), Map.entry("pot_fleurs", "Pot de fleurs"),
             Map.entry("buisson", "Buisson"), Map.entry("jardiniere", "Jardinière"), Map.entry("fleurs", "Fleurs"),
             Map.entry("touffe", "Herbes hautes"), Map.entry("lierre", "Lierre"), Map.entry("arbre", "Arbre"),
-            Map.entry("cerisier", "Cerisier"));
+            Map.entry("cerisier", "Cerisier"), Map.entry("arche_entree", "Arche d'entrée (grande)"),
+            Map.entry("borne_pont", "Borne de pont"), Map.entry("arche_dessous", "Arche sous le pont (pend)"),
+            Map.entry("pilier_pont", "Pilier (pend, s'empile)"), Map.entry("pilier_pied", "Pied de pilier (pend)"),
+            Map.entry("chaine_lanterne", "Chaîne et lanterne (pend)"), Map.entry("lianes_pont", "Lianes (pendent)"),
+            Map.entry("guirlande", "Guirlande de fanions"), Map.entry("guirlande_large", "Guirlande (grande)"),
+            Map.entry("rambarde_corde", "Rambarde en corde"), Map.entry("cristal_rouge", "Cristal d'émeraude rouge"),
+            Map.entry("coffre_commun", "Coffre commun"), Map.entry("coffre_rare", "Coffre rare"),
+            Map.entry("coffre_legendaire", "Coffre légendaire"), Map.entry("portail_survie", "Portail Survie"),
+            Map.entry("portail_creatif", "Portail Créatif"), Map.entry("portail_prison", "Portail Prison"));
 
     private static String label(String name) {
         String l = LABELS.get(name);
@@ -629,7 +671,7 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                 if (animated) {
                     d.setInterpolationDelay(0);
                     d.setInterpolationDuration(STEP);
-                    d.setTransformation(pose(part, now + (d.getUniqueId().hashCode() & 1023) / 97.0));
+                    d.setTransformation(pose(part, now + (d.getUniqueId().hashCode() & 1023) / 97.0, deco.scale()));
                 }
                 if (leaves) {
                     double want = deco.perSecond() * STEP / 20.0;
@@ -637,7 +679,8 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                     double[] z = deco.zone();
                     for (int k = 0; k < n; k++) {
                         Location at = toWorld(d.getLocation(), z[0] + random.nextDouble() * (z[3] - z[0]),
-                                z[1] + random.nextDouble() * (z[4] - z[1]), z[2] + random.nextDouble() * (z[5] - z[2]));
+                                z[1] + random.nextDouble() * (z[4] - z[1]), z[2] + random.nextDouble() * (z[5] - z[2]),
+                                deco.scale());
                         Class<?> type = deco.particle().getDataType();
                         if (type == Color.class) {
                             w.spawnParticle(deco.particle(), at, 1, 0, 0, 0, 0, deco.color());
@@ -651,30 +694,75 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
     }
 
     /** La pose d'un morceau anime au temps t : une rotation autour d'un pivot (balance, tourne) ou une hauteur (flotte). */
-    private static Transformation pose(Part part, double t) {
+    private static Transformation pose(Part part, double t, double scale) {
         double phase = t / part.period() * Math.PI * 2;
         Quaternionf q = new Quaternionf();
         Vector3f lift = new Vector3f();
-        switch (part.anim()) {
-            case "balance" -> {
-                float a = (float) Math.toRadians(part.amplitude() * Math.sin(phase));
-                switch (part.axis()) {
-                    case "x" -> q.rotationX(a);
-                    case "z" -> q.rotationZ(a);
-                    default -> q.rotationY(a);
-                }
-            }
-            case "tourne" -> q.rotationY((float) (phase % (Math.PI * 2)));
-            case "flotte" -> lift.set(0, (float) (part.amplitude() / 16.0 * Math.sin(phase)), 0);
-            default -> {
-            }
+        float a = switch (part.anim()) {
+            case "balance" -> (float) Math.toRadians(part.amplitude() * Math.sin(phase));
+            case "tourne" -> (float) (phase % (Math.PI * 2));
+            default -> 0f;
+        };
+        switch (part.axis()) {
+            case "x" -> q.rotationX(a);
+            case "z" -> q.rotationZ(a);
+            default -> q.rotationY(a);
         }
-        // tourner autour du pivot : translation = pivot - rotation(pivot) (le modele est centre sur 8, 8, 8)
-        Vector3f pivot = new Vector3f((float) ((part.pivot()[0] - 8) / 16), (float) ((part.pivot()[1] - 8) / 16),
-                (float) ((part.pivot()[2] - 8) / 16));
+        if ("flotte".equals(part.anim())) {
+            lift.set(0, (float) (part.amplitude() / 16.0 * scale * Math.sin(phase)), 0);
+        }
+        // tourner autour du pivot : translation = pivot - rotation(pivot) (le modele est centre sur 8, 8, 8, agrandi)
+        float s = (float) scale;
+        Vector3f pivot = new Vector3f((float) ((part.pivot()[0] - 8) / 16) * s, (float) ((part.pivot()[1] - 8) / 16) * s,
+                (float) ((part.pivot()[2] - 8) / 16) * s);
         Vector3f turned = q.transform(new Vector3f(pivot));
         Vector3f translation = pivot.sub(turned).add(lift);
-        return new Transformation(translation, q, new Vector3f(1, 1, 1), new Quaternionf());
+        return new Transformation(translation, q, new Vector3f(s, s, s), new Quaternionf());
+    }
+
+    // ---------- les portails : on entre dans le voile, on part dans le mode ----------
+
+    private final Map<UUID, Long> lastPortal = new java.util.HashMap<>();
+
+    private final class Portals implements org.bukkit.event.Listener {
+        @org.bukkit.event.EventHandler(ignoreCancelled = true)
+        public void onMove(org.bukkit.event.player.PlayerMoveEvent e) {
+            Location to = e.getTo();
+            if (e.getFrom().getBlockX() == to.getBlockX() && e.getFrom().getBlockY() == to.getBlockY()
+                    && e.getFrom().getBlockZ() == to.getBlockZ()) {
+                return;
+            }
+            Player p = e.getPlayer();
+            for (Entity en : p.getNearbyEntities(8, 8, 8)) {
+                if (!(en instanceof ItemDisplay d) || partOf(d) != 0) {
+                    continue;
+                }
+                Deco deco = decos.get(d.getPersistentDataContainer().get(nameKey, PersistentDataType.STRING));
+                if (deco == null || deco.portalZone().length != 6 || (deco.portal() == null && deco.portalMessage() == null)) {
+                    continue;
+                }
+                double[] m = toModel(d.getLocation(), to.getX(), to.getY() + 0.9, to.getZ(), deco.scale());
+                if (!inside(m, deco.portalZone())) {
+                    continue;
+                }
+                long now = System.currentTimeMillis();
+                Long before = lastPortal.put(p.getUniqueId(), now);
+                if (before != null && now - before < 3000) {
+                    return;
+                }
+                if (deco.portal() != null && Bukkit.getWorld(deco.portal()) != null) {
+                    p.playSound(p.getLocation(), org.bukkit.Sound.BLOCK_PORTAL_TRAVEL, 0.35f, 1.4f);
+                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "mvtp " + p.getName() + " " + deco.portal());
+                } else {
+                    p.playSound(p.getLocation(), org.bukkit.Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 0.8f);
+                    p.sendMessage(msg(deco.portalMessage() != null ? deco.portalMessage() : "Ce portail n'est pas encore ouvert.",
+                            NamedTextColor.RED));
+                    // on recule le joueur hors du voile, pour qu'il ne reste pas dedans
+                    p.setVelocity(e.getFrom().toVector().subtract(to.toVector()).setY(0).normalize().multiply(0.8).setY(0.3));
+                }
+                return;
+            }
+        }
     }
 
     @Override
@@ -798,5 +886,86 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                   - modele: arbre_tronc
                   - {modele: cerisier_feuilles, animation: balance, axe: z, pivot: [8, 8, 8], amplitude: 1.5, periode: 5}
                 particules: {type: CHERRY_LEAVES, zone: [-6, 6, -6, 22, 24, 22], par-seconde: 2}
+              # le pack pont (01/12). "echelle" : pose en grand. hauteur-centre negative : le decor PEND sous le bloc
+              # vise (on clique sous le bloc).
+              arche_entree:
+                echelle: 2.5
+                hauteur-centre: 3.75
+                boites: [[-16, -16, 4, -10, 26, 12], [26, -16, 4, 32, 26, 12]]
+              borne_pont:
+                boite: [3, 0, 3, 13, 26, 13]
+                lumiere: [[8, 29.5, 8]]
+              arche_dessous:
+                echelle: 2
+                hauteur-centre: -2
+              pilier_pont:
+                hauteur-centre: -0.5
+                boite: [2, -16, 2, 14, 32, 14]
+              pilier_pied:
+                hauteur-centre: -0.5
+                boite: [2, 16, 2, 14, 32, 14]
+              chaine_lanterne:
+                hauteur-centre: -0.5
+                lumiere: [[8, 10.5, 8]]
+                animation: balance
+                axe: x
+                pivot: [8, 32, 8]
+                amplitude: 4
+                periode: 3
+              lianes_pont:
+                hauteur-centre: -0.5
+                animation: balance
+                axe: x
+                pivot: [8, 32, 0.5]
+                amplitude: 3
+                periode: 4
+              guirlande:
+                hauteur-centre: 1.5
+                animation: balance
+                axe: x
+                pivot: [8, 22, 8]
+                amplitude: 6
+                periode: 2.5
+              guirlande_large:
+                echelle: 2.4
+                hauteur-centre: 3.6
+                parties:
+                  - {modele: guirlande, animation: balance, axe: x, pivot: [8, 22, 8], amplitude: 6, periode: 2.5}
+              rambarde_corde:
+                boite: [-16, 0, 6, 32, 16, 10]
+              cristal_rouge:
+                boite: [3, 0, 3, 13, 16, 13]
+                lumiere: [[8, 8, 8]]
+                particules: {type: END_ROD, zone: [4, 4, 4, 12, 18, 12], par-seconde: 0.8}
+              # les coffres de recompense
+              coffre_commun:
+                boite: [0, 0, 2, 16, 13, 14]
+              coffre_rare:
+                boite: [0, 0, 2, 16, 13, 14]
+              coffre_legendaire:
+                boite: [0, 0, 2, 16, 13, 14]
+                particules: {type: END_ROD, zone: [2, 10, 3, 14, 16, 13], par-seconde: 0.6}
+              # les portails : on entre dans le voile (zone-portail), on part dans le monde "portail.monde"
+              portail_survie:
+                echelle: 2.5
+                hauteur-centre: 3.75
+                boites: [[-16, -16, 4, -11, 24, 12], [27, -16, 4, 32, 24, 12]]
+                particules: {type: PORTAL, zone: [-11, -14, 6, 27, 18, 10], par-seconde: 8}
+                portail: {monde: survie}
+                zone-portail: [-11, -14, 4, 27, 18, 12]
+              portail_creatif:
+                echelle: 2.5
+                hauteur-centre: 3.75
+                boites: [[-16, -16, 4, -11, 24, 12], [27, -16, 4, 32, 24, 12]]
+                particules: {type: PORTAL, zone: [-11, -14, 6, 27, 18, 10], par-seconde: 8}
+                portail: {monde: creatif}
+                zone-portail: [-11, -14, 4, 27, 18, 12]
+              portail_prison:
+                echelle: 2.5
+                hauteur-centre: 3.75
+                boites: [[-16, -16, 4, -11, 24, 12], [27, -16, 4, 32, 24, 12]]
+                particules: {type: PORTAL, zone: [-11, -14, 6, 27, 18, 10], par-seconde: 8}
+                portail: {message: "La Prison arrive bientôt ! Suis les nouveautés sur blockoxia.com"}
+                zone-portail: [-11, -14, 4, 27, 18, 12]
             """;
 }
