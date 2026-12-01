@@ -60,7 +60,7 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
      * faut entrer (unites de Blockbench). */
     private record Deco(String name, double centerHeight, List<double[]> boxes, List<Part> parts, Particle particle,
                         Color color, double[] zone, double perSecond, List<double[]> lights, double scale, String portal,
-                        String portalMessage, double[] portalZone) {
+                        String portalMessage, double[] portalZone, boolean glowing) {
     }
 
     private final JavaPlugin plugin;
@@ -175,7 +175,7 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             decos.put(name, new Deco(name, c.getDouble("hauteur-centre", 0.5), boxes, parts, particle, color, zone, perSecond,
                     lights, c.getDouble("echelle", 1.0), portal == null ? null : portal.getString("monde"),
                     portal == null ? null : portal.getString("message"),
-                    nums(c.getList("zone-portail"), 6, new double[0])));
+                    nums(c.getList("zone-portail"), 6, new double[0]), c.getBoolean("lumineux", false)));
         }
         plugin.getLogger().info("Decors 3D : " + decos.size());
     }
@@ -294,6 +294,9 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                     float s = (float) deco.scale();
                     e.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(s, s, s),
                             new Quaternionf()));
+                }
+                if (deco.glowing()) {
+                    e.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));   // eclaire a fond : effet neon
                 }
                 e.setPersistent(true);
                 PersistentDataContainer pdc = e.getPersistentDataContainer();
@@ -441,7 +444,7 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             Map.entry("coffre_commun", "Coffre commun"), Map.entry("coffre_rare", "Coffre rare"),
             Map.entry("coffre_legendaire", "Coffre légendaire"), Map.entry("coffre_peu_commun", "Coffre peu commun"),
             Map.entry("coffre_epique", "Coffre épique"), Map.entry("coffre_mythique", "Coffre mythique"),
-            Map.entry("cle_commun", "Clé commune (tourne)"), Map.entry("cle_peu_commun", "Clé peu commune (tourne)"),
+            Map.entry("lucky_box", "Lucky box (néon)"), Map.entry("cle_commun", "Clé commune (tourne)"), Map.entry("cle_peu_commun", "Clé peu commune (tourne)"),
             Map.entry("cle_rare", "Clé rare (tourne)"), Map.entry("cle_epique", "Clé épique (tourne)"),
             Map.entry("cle_legendaire", "Clé légendaire (tourne)"), Map.entry("cle_mythique", "Clé mythique (tourne)"), Map.entry("portail_survie", "Portail Survie"),
             Map.entry("portail_creatif", "Portail Créatif"), Map.entry("portail_prison", "Portail Prison"));
@@ -957,6 +960,16 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
               coffre_mythique:
                 boite: [0, 0, 2, 16, 13, 14]
                 particules: {type: END_ROD, zone: [2, 10, 3, 14, 16, 13], par-seconde: 1.2}
+              # la lucky box : elle flotte, tourne, brille comme un neon (lumineux), et scintille. Elle se GAGNE en
+              # jouant, jamais contre de l'argent reel (regles de Mojang).
+              lucky_box:
+                hauteur-centre: 1.0
+                animation: tourne
+                axe: y
+                periode: 6
+                lumineux: true
+                lumiere: [[8, 8, 8]]
+                particules: {type: END_ROD, zone: [2, 2, 2, 14, 14, 14], par-seconde: 1.5}
               # les cles : elles flottent et tournent (a poser au-dessus d'un coffre)
               cle_commun: {hauteur-centre: 1.0, animation: tourne, axe: y, periode: 4}
               cle_peu_commun: {hauteur-centre: 1.0, animation: tourne, axe: y, periode: 4}
