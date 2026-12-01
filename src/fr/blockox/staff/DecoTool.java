@@ -439,7 +439,11 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             Map.entry("guirlande", "Guirlande de fanions"), Map.entry("guirlande_large", "Guirlande (grande)"),
             Map.entry("rambarde_corde", "Rambarde en corde"), Map.entry("cristal_rouge", "Cristal d'émeraude rouge"),
             Map.entry("coffre_commun", "Coffre commun"), Map.entry("coffre_rare", "Coffre rare"),
-            Map.entry("coffre_legendaire", "Coffre légendaire"), Map.entry("portail_survie", "Portail Survie"),
+            Map.entry("coffre_legendaire", "Coffre légendaire"), Map.entry("coffre_peu_commun", "Coffre peu commun"),
+            Map.entry("coffre_epique", "Coffre épique"), Map.entry("coffre_mythique", "Coffre mythique"),
+            Map.entry("cle_commun", "Clé commune (tourne)"), Map.entry("cle_peu_commun", "Clé peu commune (tourne)"),
+            Map.entry("cle_rare", "Clé rare (tourne)"), Map.entry("cle_epique", "Clé épique (tourne)"),
+            Map.entry("cle_legendaire", "Clé légendaire (tourne)"), Map.entry("cle_mythique", "Clé mythique (tourne)"), Map.entry("portail_survie", "Portail Survie"),
             Map.entry("portail_creatif", "Portail Créatif"), Map.entry("portail_prison", "Portail Prison"));
 
     private static String label(String name) {
@@ -940,11 +944,26 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
               # les coffres de recompense
               coffre_commun:
                 boite: [0, 0, 2, 16, 13, 14]
+              coffre_peu_commun:
+                boite: [0, 0, 2, 16, 13, 14]
               coffre_rare:
                 boite: [0, 0, 2, 16, 13, 14]
+              coffre_epique:
+                boite: [0, 0, 2, 16, 13, 14]
+                particules: {type: END_ROD, zone: [2, 10, 3, 14, 16, 13], par-seconde: 0.3}
               coffre_legendaire:
                 boite: [0, 0, 2, 16, 13, 14]
                 particules: {type: END_ROD, zone: [2, 10, 3, 14, 16, 13], par-seconde: 0.6}
+              coffre_mythique:
+                boite: [0, 0, 2, 16, 13, 14]
+                particules: {type: END_ROD, zone: [2, 10, 3, 14, 16, 13], par-seconde: 1.2}
+              # les cles : elles flottent et tournent (a poser au-dessus d'un coffre)
+              cle_commun: {hauteur-centre: 1.0, animation: tourne, axe: y, periode: 4}
+              cle_peu_commun: {hauteur-centre: 1.0, animation: tourne, axe: y, periode: 4}
+              cle_rare: {hauteur-centre: 1.0, animation: tourne, axe: y, periode: 4}
+              cle_epique: {hauteur-centre: 1.0, animation: tourne, axe: y, periode: 4}
+              cle_legendaire: {hauteur-centre: 1.0, animation: tourne, axe: y, periode: 4}
+              cle_mythique: {hauteur-centre: 1.0, animation: tourne, axe: y, periode: 4}
               # les portails : on entre dans le voile (zone-portail), on part dans le monde "portail.monde"
               portail_survie:
                 echelle: 2.5
