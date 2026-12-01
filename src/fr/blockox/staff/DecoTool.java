@@ -456,6 +456,7 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
 
     private final NamespacedKey wandKey = new NamespacedKey("blockoxia", "baguette_builder");
     private final Map<UUID, String> chosen = new java.util.HashMap<>();
+    private final Map<UUID, Long> lastUse = new java.util.HashMap<>();
 
     private ItemStack wand(String selected) {
         ItemStack item = new ItemStack(Material.BLAZE_ROD);
@@ -585,6 +586,14 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             }
             e.setCancelled(true);
             if (!p.hasPermission(PERMISSION)) {
+                return;
+            }
+            // UN clic du joueur peut arriver DEUX fois (le jeu renvoie "utiliser l'objet" quand on annule le clic sur le
+            // bloc, et ce second rayon touche la barriere du decor qu'on vient de poser : vu le 01/12, deux arbres
+            // colles) : on ignore ce qui arrive moins de 0,3 s apres la derniere action.
+            long now = System.currentTimeMillis();
+            Long before = lastUse.put(p.getUniqueId(), now);
+            if (before != null && now - before < 300) {
                 return;
             }
             org.bukkit.event.block.Action a = e.getAction();
