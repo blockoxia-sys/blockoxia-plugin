@@ -92,6 +92,23 @@ public final class NiveauxModule implements Listener, CommandExecutor {
                 save();
             }
         }, 1200L, 1200L);
+        new NiveauHud(plugin, this).enable();           // notre barre "LVL", visible meme en creatif
+    }
+
+    /** {niveau, XP faite dans ce niveau, XP du niveau} (pour la barre NiveauHud). */
+    long[] progress(UUID id) {
+        return levelOf(xp.getOrDefault(id, 0L));
+    }
+
+    /** Ce joueur est-il dans un monde ou la barre de niveau s'affiche (le hub) ? */
+    boolean showsBar(Player p) {
+        String w = p.getWorld().getName();
+        for (String prefix : displayWorlds) {
+            if (w.startsWith(prefix)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public void disable() {
@@ -192,6 +209,7 @@ public final class NiveauxModule implements Listener, CommandExecutor {
         dirty = true;
         int newLevel = (int) levelOf(before + amount)[0];
         if (why != null) {
+            NiveauHud.pause(p, 2500);
             p.sendActionBar(text("+" + amount + " XP Blockoxia", GREEN).append(text("  (" + why + ")", GRAY)));
         }
         for (int lv = oldLevel + 1; lv <= newLevel; lv++) {
@@ -213,15 +231,11 @@ public final class NiveauxModule implements Listener, CommandExecutor {
                 .append(milestones.containsKey(lv) ? text("  (palier !)", GREEN) : Component.empty()));
     }
 
-    /** La barre d'XP du jeu montre le niveau Blockoxia, seulement dans les mondes choisis (le hub). */
+    /** Au hub, la barre d'XP du jeu est VIDEE (affichage seulement) : notre barre (NiveauHud) se dessine par-dessus.
+     * Sinon on verrait deux niveaux l'un sur l'autre. La vraie XP du joueur ne bouge pas. */
     private void showBar(Player p) {
-        String w = p.getWorld().getName();
-        for (String prefix : displayWorlds) {
-            if (w.startsWith(prefix)) {
-                long[] l = levelOf(xp.getOrDefault(p.getUniqueId(), 0L));
-                p.sendExperienceChange(Math.min(0.999f, (float) l[1] / l[2]), (int) l[0]);
-                return;
-            }
+        if (showsBar(p)) {
+            p.sendExperienceChange(0f, 0);
         }
     }
 

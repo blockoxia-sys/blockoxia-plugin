@@ -305,6 +305,7 @@ public final class QuetesModule implements Listener, CommandExecutor {
                 Long before = lastBar.get(p.getUniqueId());
                 if (before == null || now - before > 400) {
                     lastBar.put(p.getUniqueId(), now);
+                    fr.blockox.niveaux.NiveauHud.pause(p, 2500);
                     p.sendActionBar(text("Quête : ", GOLD).append(text(q.label(), WHITE))
                             .append(text("  " + day.progress[i] + " / " + q.goal(), GREEN)));
                 }

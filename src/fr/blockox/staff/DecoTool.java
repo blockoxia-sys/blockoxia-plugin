@@ -398,7 +398,7 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
         }
         placeBlocks(first, deco);
         if (p != null) {
-            p.sendActionBar(msg("Décor « " + label(deco.name()) + " » posé", NamedTextColor.GREEN));
+            actionBar(p, msg("Décor « " + label(deco.name()) + " » posé", NamedTextColor.GREEN));
         }
     }
 
@@ -697,6 +697,12 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
     /** Le pas de rotation de chaque joueur (Meox, 01/12 : "tourner de 15 en 15, ou de 45") : /deco pas 15|45|90. */
     private final Map<UUID, Integer> turnStep = new java.util.HashMap<>();
 
+    /** Un message d'action : la barre de niveau du hub (NiveauHud) lui laisse la place 2,5 secondes. */
+    private static void actionBar(Player p, Component message) {
+        fr.blockox.niveaux.NiveauHud.pause(p, 2500);
+        p.sendActionBar(message);
+    }
+
     private static int parseOr(String text, int fallback) {
         try {
             return Integer.parseInt(text);
@@ -828,11 +834,11 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             if (p.isSneaking()) {                     // accroupi : clic droit tourne d'un pas, clic gauche dans l'autre sens
                 List<ItemDisplay> group = targetGroup(p);
                 if (group.isEmpty()) {
-                    p.sendActionBar(msg("Vise un décor pour le tourner", NamedTextColor.RED));
+                    actionBar(p, msg("Vise un décor pour le tourner", NamedTextColor.RED));
                 } else {
                     int step = stepOf(p);
                     int angle = turn(group, right ? step : -step);
-                    p.sendActionBar(msg("Décor tourné : " + angle + "°  (pas de " + step + "° · /deco pas 15, 45 ou 90)",
+                    actionBar(p, msg("Décor tourné : " + angle + "°  (pas de " + step + "° · /deco pas 15, 45 ou 90)",
                             NamedTextColor.GREEN));
                 }
                 return;
@@ -840,10 +846,10 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             if (!right) {                                               // clic gauche : retirer le decor vise
                 List<ItemDisplay> group = targetGroup(p);
                 if (group.isEmpty()) {
-                    p.sendActionBar(msg("Vise un décor pour le retirer", NamedTextColor.RED));
+                    actionBar(p, msg("Vise un décor pour le retirer", NamedTextColor.RED));
                 } else {
                     remove(group);
-                    p.sendActionBar(msg("Décor retiré", NamedTextColor.YELLOW));
+                    actionBar(p, msg("Décor retiré", NamedTextColor.YELLOW));
                 }
                 return;
             }
@@ -860,7 +866,7 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             // les decors qui PENDENT (sous un pont) se posent en cliquant le DESSOUS d'un bloc : poses sur le sol, ils
             // s'enfoncaient dedans (Meox, 01/12 : "ca pose DANS LE SOL")
             if (HANGING.contains(deco.name()) && e.getBlockFace() != org.bukkit.block.BlockFace.DOWN) {
-                p.sendActionBar(msg("Ce décor pend : vise le DESSOUS d'un bloc (sous un pont) pour le poser.",
+                actionBar(p, msg("Ce décor pend : vise le DESSOUS d'un bloc (sous un pont) pour le poser.",
                         NamedTextColor.RED));
                 return;
             }
@@ -894,7 +900,7 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                 p.getInventory().setItemInMainHand(wand(name));
             }
             p.closeInventory();
-            p.sendActionBar(msg("Choisi : " + label(name) + " · clic droit sur un bloc pour le poser", NamedTextColor.GREEN));
+            actionBar(p, msg("Choisi : " + label(name) + " · clic droit sur un bloc pour le poser", NamedTextColor.GREEN));
         }
 
         @org.bukkit.event.EventHandler(ignoreCancelled = true)
