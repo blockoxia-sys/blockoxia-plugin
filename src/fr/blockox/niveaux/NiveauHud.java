@@ -15,8 +15,8 @@ import org.bukkit.plugin.java.JavaPlugin;
 /** LA BARRE DE NIVEAU DU HUB (Meox, 01/12 : "toujours pas de LVL bar UI" : en creatif, le jeu cache sa barre d'XP).
  * Notre propre barre, dessinee par le pack (polices blockoxia:hud et blockoxia:hud_texte, voir hud_files dans
  * Blockoxia_Pack/construire_pack.py) et envoyee dans le texte d'action : elle se voit dans TOUS les modes de jeu,
- * pile a la place de la barre d'XP. Au MILIEU de la barre (coupee en deux, comme Paladium), "LVL 12" en Montserrat
- * (degrade qui ondule) ; il ne touche ni les coeurs ni la nourriture. La barre va du rouge
+ * pile a la place de la barre d'XP. Au MILIEU de la barre (coupee en deux, comme Paladium), "LV.12" en police pixel
+ * (un reflet le traverse) ; il ne touche ni les coeurs ni la nourriture. La barre va du rouge
  * emeraude a l'or, un reflet la balaie toutes les 2,4 secondes.
  * Un autre message d'action (une quete, un decor pose...) passe d'abord : pause(joueur, duree) laisse la place.
  * LES CODES SONT AUSSI DANS LE PACK (HUD_FIRST, HUD_LEVELS, HUD_FRAMES, HUD_SPACES) : les changer des deux cotes. */
@@ -27,8 +27,9 @@ public final class NiveauHud {
     // COMME PALADIUM (Meox, 01/12) : "LVL 12" au milieu de la barre, coupee en deux ; une barre par nombre de chiffres
     private static final int[] BAR_FIRST = {0xE400, 0xE800, 0xEC00};
     private static final int BAR_ADVANCE = 183;            // 182 pixels + 1 d'espace (police bitmap)
-    private static final int LVL_ADVANCE = 20, DIGIT_ADVANCE = 9, GAP = 1;   // "LVL" 19 px, chiffres 8 px (+ 1)
-    private static final int TIGHT = 1;                                       // les chiffres serres d'1 pixel
+    // "LV.12" en police pixel (Silkscreen Bold), comme Paladium : "LV." 18 px et chaque chiffre 7 px, contour compris
+    // (+ 1 d'espace) ; chaque morceau recule de 2 pixels : les contours se superposent, c'est compact
+    private static final int LVL_ADVANCE = 19, DIGIT_ADVANCE = 8, TIGHT = 2;
     private static final int LVL_FIRST = 0xE500, DIGIT_FIRST = 0xE510;         // le texte Montserrat du pack
     private static final Map<UUID, Long> PAUSED = new ConcurrentHashMap<>();
 
@@ -89,7 +90,7 @@ public final class NiveauHud {
         int cycle = tick % 16;                                   // 8 images de reflet, puis une pause
         int frame = cycle < FRAMES ? cycle : 0;
         String number = String.valueOf(level);
-        int textWidth = LVL_ADVANCE + GAP + DIGIT_ADVANCE * number.length() - TIGHT * (number.length() - 1);
+        int textWidth = LVL_ADVANCE + (DIGIT_ADVANCE - TIGHT) * number.length();
         int barFirst = BAR_FIRST[Math.min(number.length(), 3) - 1];
         int half = textWidth / 2;
         // tout le texte a une largeur nulle : la barre part a 91 pixels a gauche du centre (comme celle du jeu), puis
@@ -97,17 +98,13 @@ public final class NiveauHud {
         TextComponent.Builder out = Component.text();
         out.append(Component.text(space(-91) + (char) (barFirst + fill * FRAMES + frame) + space(-(BAR_ADVANCE - 91) - half))
                 .font(BAR_FONT).color(NamedTextColor.WHITE).shadowColor(ShadowColor.none()));
-        // "LVL" en Montserrat : 8 images d'un degrade or -> rouge qui ondule ; les chiffres dessines par le pack
+        // "LV." en pixel, un reflet le traverse (8 images) ; puis les chiffres
         StringBuilder digits = new StringBuilder();
         for (int i = 0; i < number.length(); i++) {
-            if (i > 0) {
-                digits.append(space(-TIGHT));
-            }
-            digits.append((char) (digitFirst + (number.charAt(i) - '0')));
+            digits.append(space(-TIGHT)).append((char) (digitFirst + (number.charAt(i) - '0')));
         }
         out.append(Component.text(String.valueOf((char) (lvlFirst + (tick / 2) % FRAMES))).font(TEXT_FONT)
                 .color(NamedTextColor.WHITE).shadowColor(ShadowColor.none()));
-        out.append(Component.text(space(GAP)).font(BAR_FONT));
         out.append(Component.text(digits.toString()).font(TEXT_FONT).color(NamedTextColor.WHITE).shadowColor(ShadowColor.none()));
         out.append(Component.text(space(-(textWidth - half))).font(BAR_FONT));
         return out.build();
