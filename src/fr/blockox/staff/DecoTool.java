@@ -616,7 +616,10 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             Map.entry("socle_mur", "Socle de mur (clic sur le mur)"), Map.entry("corniche", "Corniche (clic sur le mur)"),
             Map.entry("pilastre_mur", "Pilastre (clic sur le mur)"), Map.entry("console_mur", "Console de balcon (clic sur le mur)"),
             Map.entry("contrefort", "Contrefort (clic sur le mur)"), Map.entry("lanterne_murale", "Lanterne murale (clic sur le mur)"),
-            Map.entry("arche_porte", "Porte en arche (3 × 3)"));
+            Map.entry("arche_porte", "Porte en arche (3 × 3)"),
+            // les panneaux des modes (01/12)
+            Map.entry("panneau_faction", "Panneau FACTION"), Map.entry("panneau_prison", "Panneau PRISON"),
+            Map.entry("panneau_creatif", "Panneau CRÉATIF"), Map.entry("panneau_survival", "Panneau SURVIVAL"));
 
     private static String label(String name) {
         String l = LABELS.get(name);
@@ -1304,5 +1307,14 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
               arche_porte:
                 hauteur-centre: 1.5
                 boites: [[-16, -16, 3, -8, 20, 13], [24, -16, 3, 32, 20, 13], [-16, 20, 3, 32, 32, 13]]
+              # les panneaux des modes, le nom ecrit des deux cotes (Blockoxia_Pack/modeles_deco/panneaux.py) : 3 x 2 blocs
+              panneau_faction:
+                boites: [[-16, 0, 5, -7, 32, 11], [23, 0, 5, 32, 32, 11], [-11, 17, 6.7, 27, 29, 9.3]]
+              panneau_prison:
+                boites: [[-16, 0, 5, -7, 32, 11], [23, 0, 5, 32, 32, 11], [-11, 17, 6.7, 27, 29, 9.3]]
+              panneau_creatif:
+                boites: [[-16, 0, 5, -7, 32, 11], [23, 0, 5, 32, 32, 11], [-11, 17, 6.7, 27, 29, 9.3]]
+              panneau_survival:
+                boites: [[-16, 0, 5, -7, 32, 11], [23, 0, 5, 32, 32, 11], [-11, 17, 6.7, 27, 29, 9.3]]
             """;
 }
