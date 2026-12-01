@@ -79,6 +79,7 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             plugin.getCommand("deco").setTabCompleter(this);
         }
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 40L, STEP);
+        Bukkit.getPluginManager().registerEvents(new BuilderWand(), plugin);
     }
 
     // ---------- les reglages ----------
@@ -197,6 +198,12 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             return true;
         }
         switch (args[0].toLowerCase()) {
+            case "outil", "baguette" -> {
+                p.getInventory().addItem(wand(null));
+                p.sendMessage(msg("Voilà la baguette du builder !", NamedTextColor.GOLD));
+                p.sendMessage(msg("Clic droit dans le vide : choisir un décor · Clic droit sur un bloc : le poser", NamedTextColor.GRAY));
+                p.sendMessage(msg("Accroupi + clic droit : le tourner · Clic gauche : le retirer", NamedTextColor.GRAY));
+            }
             case "retirer" -> {
                 List<ItemDisplay> group = nearestGroup(p);
                 if (group.isEmpty()) {
@@ -244,7 +251,13 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
         Block feet = p.getLocation().getBlock();
         int bx = feet.getX() + (int) Math.round(-Math.sin(rad) * 3);
         int bz = feet.getZ() + (int) Math.round(Math.cos(rad) * 3);
-        Location at = new Location(p.getWorld(), bx + 0.5, feet.getY() + deco.centerHeight(), bz + 0.5, yaw, 0);
+        placeAt(p, p.getWorld().getBlockAt(bx, feet.getY(), bz), yaw, deco);
+    }
+
+    /** Le decor pose sur le bloc "feet" (le bloc ou seraient ses pieds), tourne de yaw (le devant vers le joueur). */
+    private void placeAt(Player p, Block feet, float yaw, Deco deco) {
+        Location at = new Location(feet.getWorld(), feet.getX() + 0.5, feet.getY() + deco.centerHeight(), feet.getZ() + 0.5,
+                yaw, 0);
         String group = UUID.randomUUID().toString();
         ItemDisplay first = null;
         for (int i = 0; i < deco.parts().size(); i++) {
@@ -269,7 +282,7 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             }
         }
         placeBlocks(first, deco);
-        p.sendMessage(msg("Décor « " + deco.name() + " » posé. Pas dans le bon sens ? /deco tourner", NamedTextColor.GREEN));
+        p.sendActionBar(msg("Décor « " + label(deco.name()) + " » posé", NamedTextColor.GREEN));
     }
 
     // ---------- du repere du modele (unites de Blockbench) au monde, et retour ----------
@@ -372,6 +385,223 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
         return i == null ? 0 : i;
     }
 
+    // ---------- la baguette du builder (Meox, 01/12 : "un outil pour nous, taper la commande c'est chiant") ----------
+
+    private static final Map<String, String> LABELS = Map.ofEntries(
+            Map.entry("marche", "Étal rayé"), Map.entry("etal_sauge", "Étal sauge"), Map.entry("etal_moutarde", "Étal moutarde"),
+            Map.entry("etal_sarcelle", "Étal sarcelle"), Map.entry("etal_terracotta", "Étal terracotta"),
+            Map.entry("caisse_pommes", "Caisse de pommes"), Map.entry("caisse_carottes", "Caisse de carottes"),
+            Map.entry("caisse_poissons", "Caisse de poissons"), Map.entry("caisse_pain", "Caisse de pain"),
+            Map.entry("caisse_viande", "Caisse de viande"), Map.entry("caisse_emeraudes", "Caisse d'émeraudes"),
+            Map.entry("sacs", "Sacs"), Map.entry("tonneau", "Tonneau"), Map.entry("botte_paille", "Botte de paille"),
+            Map.entry("portant", "Portant de vêtements"), Map.entry("mannequin", "Mannequin"), Map.entry("panneau", "Panneau"),
+            Map.entry("fanion", "Fanion"), Map.entry("lampadaire", "Lampadaire"), Map.entry("pot_fleurs", "Pot de fleurs"),
+            Map.entry("buisson", "Buisson"), Map.entry("jardiniere", "Jardinière"), Map.entry("fleurs", "Fleurs"),
+            Map.entry("touffe", "Herbes hautes"), Map.entry("lierre", "Lierre"), Map.entry("arbre", "Arbre"),
+            Map.entry("cerisier", "Cerisier"));
+
+    private static String label(String name) {
+        String l = LABELS.get(name);
+        return l != null ? l : Character.toUpperCase(name.charAt(0)) + name.substring(1).replace('_', ' ');
+    }
+
+    private final NamespacedKey wandKey = new NamespacedKey("blockoxia", "baguette_builder");
+    private final Map<UUID, String> chosen = new java.util.HashMap<>();
+
+    private ItemStack wand(String selected) {
+        ItemStack item = new ItemStack(Material.BLAZE_ROD);
+        ItemMeta meta = item.getItemMeta();
+        meta.displayName(Component.text("✦ Baguette du builder" + (selected == null ? "" : " : " + label(selected)),
+                NamedTextColor.GOLD).decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false));
+        meta.lore(List.of(
+                Component.text("Clic droit dans le vide : choisir un décor", NamedTextColor.GRAY),
+                Component.text("Clic droit sur un bloc : le poser", NamedTextColor.GRAY),
+                Component.text("Accroupi + clic droit : le tourner", NamedTextColor.GRAY),
+                Component.text("Clic gauche : le retirer", NamedTextColor.GRAY)));
+        meta.getPersistentDataContainer().set(wandKey, PersistentDataType.BYTE, (byte) 1);
+        meta.setEnchantmentGlintOverride(true);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private boolean isWand(ItemStack item) {
+        return item != null && item.hasItemMeta()
+                && item.getItemMeta().getPersistentDataContainer().has(wandKey, PersistentDataType.BYTE);
+    }
+
+    /** Le decor que vise le joueur : celui dont une barriere est touchee, sinon le plus proche du point vise. */
+    private List<ItemDisplay> targetGroup(Player p) {
+        Block hit = p.getTargetBlockExact(8);
+        Location point = hit != null ? hit.getLocation().add(0.5, 0.5, 0.5)
+                : p.getEyeLocation().add(p.getEyeLocation().getDirection().multiply(4));
+        ItemDisplay best = null;
+        double bestD = 9;
+        for (Entity e : point.getWorld().getNearbyEntities(point, 5, 5, 5)) {
+            if (!(e instanceof ItemDisplay d) || !d.getPersistentDataContainer().has(nameKey, PersistentDataType.STRING)) {
+                continue;
+            }
+            String blocks = d.getPersistentDataContainer().get(blocksKey, PersistentDataType.STRING);
+            if (hit != null && blocks != null && blocks.contains(hit.getX() + "," + hit.getY() + "," + hit.getZ() + ";")) {
+                best = d;
+                break;
+            }
+            double dist = d.getLocation().distanceSquared(point);
+            if (dist < bestD) {
+                bestD = dist;
+                best = d;
+            }
+        }
+        List<ItemDisplay> out = new ArrayList<>();
+        if (best == null) {
+            return out;
+        }
+        String group = best.getPersistentDataContainer().get(groupKey, PersistentDataType.STRING);
+        out.add(best);
+        if (group != null) {
+            for (Entity e : best.getNearbyEntities(16, 16, 16)) {
+                if (e instanceof ItemDisplay d && group.equals(d.getPersistentDataContainer().get(groupKey, PersistentDataType.STRING))) {
+                    out.add(d);
+                }
+            }
+        }
+        out.sort((a, b) -> Integer.compare(partOf(a), partOf(b)));
+        return out;
+    }
+
+    private void remove(List<ItemDisplay> group) {
+        for (ItemDisplay d : group) {
+            clearBlocks(d);
+            d.remove();
+        }
+    }
+
+    private void turn(List<ItemDisplay> group) {
+        for (ItemDisplay d : group) {
+            clearBlocks(d);
+            d.setRotation(d.getYaw() + 90, 0);
+        }
+        Deco deco = decos.get(group.get(0).getPersistentDataContainer().get(nameKey, PersistentDataType.STRING));
+        if (deco != null) {
+            placeBlocks(group.get(0), deco);
+        }
+    }
+
+    /** La palette : un coffre avec un decor par case, son vrai modele 3D en icone. */
+    private static final class Palette implements org.bukkit.inventory.InventoryHolder {
+        private org.bukkit.inventory.Inventory inv;
+        private final List<String> names = new ArrayList<>();
+
+        @Override
+        public org.bukkit.inventory.Inventory getInventory() {
+            return inv;
+        }
+    }
+
+    private void openPalette(Player p) {
+        Palette pal = new Palette();
+        int size = Math.min(54, Math.max(9, (decos.size() + 8) / 9 * 9));
+        pal.inv = Bukkit.createInventory(pal, size, Component.text("Choisis un décor", NamedTextColor.DARK_GRAY));
+        for (Deco deco : decos.values()) {
+            if (pal.names.size() >= size) {
+                break;
+            }
+            ItemStack icon = new ItemStack(Material.PAPER);
+            ItemMeta meta = icon.getItemMeta();
+            meta.setItemModel(new NamespacedKey("blockoxia", deco.parts().get(deco.parts().size() - 1).model()));
+            boolean on = deco.name().equals(chosen.get(p.getUniqueId()));
+            meta.displayName(Component.text(label(deco.name()), on ? NamedTextColor.GREEN : NamedTextColor.WHITE)
+                    .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false));
+            List<Component> lore = new ArrayList<>();
+            if (deco.parts().stream().anyMatch(x -> x.anim() != null)) {
+                lore.add(Component.text("✦ animé", NamedTextColor.AQUA));
+            }
+            if (deco.particle() != null) {
+                lore.add(Component.text("✦ feuilles qui tombent", NamedTextColor.AQUA));
+            }
+            lore.add(Component.text(on ? "Choisi" : "Clic : le choisir", NamedTextColor.GRAY));
+            meta.lore(lore);
+            icon.setItemMeta(meta);
+            pal.inv.setItem(pal.names.size(), icon);
+            pal.names.add(deco.name());
+        }
+        p.openInventory(pal.inv);
+    }
+
+    private final class BuilderWand implements org.bukkit.event.Listener {
+        @org.bukkit.event.EventHandler
+        public void onUse(org.bukkit.event.player.PlayerInteractEvent e) {
+            Player p = e.getPlayer();
+            if (e.getHand() != org.bukkit.inventory.EquipmentSlot.HAND || !isWand(p.getInventory().getItemInMainHand())) {
+                return;
+            }
+            e.setCancelled(true);
+            if (!p.hasPermission(PERMISSION)) {
+                return;
+            }
+            org.bukkit.event.block.Action a = e.getAction();
+            boolean right = a == org.bukkit.event.block.Action.RIGHT_CLICK_AIR || a == org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK;
+            if (!right) {                                               // clic gauche : retirer le decor vise
+                List<ItemDisplay> group = targetGroup(p);
+                if (group.isEmpty()) {
+                    p.sendActionBar(msg("Vise un décor pour le retirer", NamedTextColor.RED));
+                } else {
+                    remove(group);
+                    p.sendActionBar(msg("Décor retiré", NamedTextColor.YELLOW));
+                }
+                return;
+            }
+            if (p.isSneaking()) {                                       // accroupi + clic droit : tourner
+                List<ItemDisplay> group = targetGroup(p);
+                if (group.isEmpty()) {
+                    p.sendActionBar(msg("Vise un décor pour le tourner", NamedTextColor.RED));
+                } else {
+                    turn(group);
+                    p.sendActionBar(msg("Décor tourné", NamedTextColor.GREEN));
+                }
+                return;
+            }
+            String name = chosen.get(p.getUniqueId());
+            if (a == org.bukkit.event.block.Action.RIGHT_CLICK_AIR || name == null || e.getClickedBlock() == null) {
+                openPalette(p);
+                return;
+            }
+            Deco deco = decos.get(name);
+            if (deco == null) {
+                openPalette(p);
+                return;
+            }
+            Block feet = e.getClickedBlock().getRelative(e.getBlockFace());
+            float yaw = Math.round(p.getLocation().getYaw() / 90f) * 90f;
+            placeAt(p, feet, yaw, deco);
+        }
+
+        @org.bukkit.event.EventHandler
+        public void onPick(org.bukkit.event.inventory.InventoryClickEvent e) {
+            if (!(e.getInventory().getHolder() instanceof Palette pal)) {
+                return;
+            }
+            e.setCancelled(true);
+            if (!(e.getWhoClicked() instanceof Player p) || e.getRawSlot() < 0 || e.getRawSlot() >= pal.names.size()) {
+                return;
+            }
+            String name = pal.names.get(e.getRawSlot());
+            chosen.put(p.getUniqueId(), name);
+            ItemStack hand = p.getInventory().getItemInMainHand();
+            if (isWand(hand)) {
+                p.getInventory().setItemInMainHand(wand(name));
+            }
+            p.closeInventory();
+            p.sendActionBar(msg("Choisi : " + label(name) + " · clic droit sur un bloc pour le poser", NamedTextColor.GREEN));
+        }
+
+        @org.bukkit.event.EventHandler(ignoreCancelled = true)
+        public void onBreak(org.bukkit.event.block.BlockBreakEvent e) {
+            if (isWand(e.getPlayer().getInventory().getItemInMainHand())) {
+                e.setCancelled(true);                                  // la baguette ne casse jamais de bloc
+            }
+        }
+    }
+
     // ---------- l'animation et les particules ----------
 
     private void tick() {
@@ -456,7 +686,7 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                     out.add(s);
                 }
             }
-            for (String s : List.of("tourner", "retirer")) {
+            for (String s : List.of("outil", "tourner", "retirer")) {
                 if (s.startsWith(args[0].toLowerCase())) {
                     out.add(s);
                 }
