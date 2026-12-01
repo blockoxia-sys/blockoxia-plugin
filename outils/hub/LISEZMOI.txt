@@ -3,3 +3,10 @@ Outils de la MAP du hub (lecture seule du monde, puis datapack a poser en direct
 - trouver_ponts.py <dossier region> <sortie.png> : repere les ponts (lit une SAUVEGARDE, pas le monde en marche).
 - build_ponts.py <dossier datapacks> [apercu.png] : calcule les allees refaites (pente douce) et ecrit le datapack blockoxia_ponts.
 Poser / annuler sur le vrai serveur (chez Meox) : python ../Blockoxia_Serveur/outils/poser_datapack_hub.py blockoxia_ponts [undo]
+- vue_hub.py : vue de dessus en vraies couleurs (pour les apercus).
+- build_anneau.py : l'allee en anneau autour du bassin central (posee le 01/12).
+- build_tours.py : les 4 tours deplacees dans le vide, sur des piliers d'emeraude rouge (posees le 01/12).
+- build_plaques_place.py : les plaques d'or des jump pads + la place nord en briques de quartz (posees le 01/12).
+- verifier_datapack.py <datapack> <region d'une sauvegarde d'apres> : verifie que chaque bloc est bien pose.
+Avant chaque chantier : une sauvegarde fraiche (la console), le calcul dessus, un apercu, puis la pose, puis la verification.
+Les jump pads eux-memes (le saut) sont dans le plugin : src/fr/blockox/hub/HubPad.java + jump-pads.yml du serveur.
