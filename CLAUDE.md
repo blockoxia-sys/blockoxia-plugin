@@ -39,8 +39,14 @@ Le JDK 25 se télécharge tout seul la première fois (dossier `jdk/`, hors git)
 
 ## Travailler à deux (simple)
 
-- **Avant de commencer** : double-clic sur `1 - Recuperer les changements.bat`.
-- **Quand une chose marche** : double-clic sur `2 - Envoyer mes changements.bat`, une phrase en français pour dire ce qui change pour le joueur.
+- **Synchro automatique (règle pour les deux Claude)** : au début de CHAQUE session, et avant de modifier un fichier,
+  faire `git pull --rebase` sans attendre qu'on le demande. Quand une chose marche sur le serveur de test et que ton
+  humain est d'accord : `git add`, `git commit` (une phrase en français : ce qui change pour le joueur), `git pull
+  --rebase`, `git push`.
+- **Le vrai serveur se met à jour tout seul** : à chaque démarrage ou redémarrage, la console de Meox lance
+  `maj_serveur.py`, qui récupère la dernière version de `main`, la compile et la pose. Donc **tout ce qui est poussé
+  sur `main` doit compiler et avoir été testé sur un serveur de test**. Si la compilation échoue, l'ancien plugin reste.
+- Pour les humains, à la main : `1 - Recuperer les changements.bat` avant de commencer, `2 - Envoyer mes changements.bat` quand une chose marche.
 - Dire à l'autre sur quoi on travaille (Discord) : **jamais le même fichier en même temps**.
 - Un nouveau mode ou une nouvelle fonction = **un nouveau dossier ou fichier** de module, branché dans `Blockoxia.java`.
 - Jamais de `git push --force`. En cas de conflit : demander à son Claude de le résoudre en gardant les deux changements.
