@@ -12,3 +12,5 @@ serveur_local.txt
 playit.toml
 console.json
 compte.bin
+hubrender/
+*.npy
