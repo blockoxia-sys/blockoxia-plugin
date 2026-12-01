@@ -92,6 +92,7 @@ public final class QuetesModule implements Listener, CommandExecutor {
 
     private final JavaPlugin plugin;
     private final GemsModule gems;
+    private fr.blockox.niveaux.NiveauxModule niveaux;          // l'XP Blockoxia des quetes (facultatif)
     private final File settingsFile;
     private final File dataFile;
     private final NamespacedKey guideKey;
@@ -139,6 +140,11 @@ public final class QuetesModule implements Listener, CommandExecutor {
         if (dirty) {
             save();
         }
+    }
+
+    /** Les quetes donnent aussi de l'XP Blockoxia (le niveau du joueur). */
+    public void setNiveaux(fr.blockox.niveaux.NiveauxModule niveaux) {
+        this.niveaux = niveaux;
     }
 
     private static Component text(String s, int color) {
@@ -309,6 +315,9 @@ public final class QuetesModule implements Listener, CommandExecutor {
     private void finish(Player p, Day day, int i, Quest q) {
         day.done[i] = true;
         gems.change(p, q.gems(), "quete du jour " + q.id());
+        if (niveaux != null) {
+            niveaux.questDone(p);
+        }
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.8f, 1.3f);
         p.sendMessage(text("✔ Quête réussie : ", GREEN).append(text(q.label(), WHITE))
                 .append(text("  +" + q.gems() + " gemmes", VIOLET)));
@@ -327,6 +336,9 @@ public final class QuetesModule implements Listener, CommandExecutor {
         day.lastFull = now;
         long bonus = streakBonus.isEmpty() ? 0 : streakBonus.get(Math.min(day.streak, streakBonus.size()) - 1);
         gems.change(p, bonus, "serie de quetes " + day.streak);
+        if (niveaux != null) {
+            niveaux.streakDone(p);
+        }
         p.showTitle(Title.title(text("SÉRIE : " + day.streak + (day.streak > 1 ? " JOURS" : " JOUR"), GOLD)
                         .decorate(TextDecoration.BOLD), text("Toutes tes quêtes sont finies ! +" + bonus + " gemmes", WHITE),
                 Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(3), Duration.ofMillis(600))));

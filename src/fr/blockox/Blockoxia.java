@@ -9,6 +9,7 @@ import fr.blockox.hub.HubNpcs;
 import fr.blockox.hub.HubPad;
 import fr.blockox.hub.ModesMenu;
 import fr.blockox.hub.TabList;
+import fr.blockox.niveaux.NiveauxModule;
 import fr.blockox.plots.PlotGenerator;
 import fr.blockox.plots.PlotsModule;
 import fr.blockox.quetes.QuetesModule;
@@ -23,6 +24,7 @@ public final class Blockoxia extends JavaPlugin {
     private PlotsModule plots;
     private GradesModule grades;
     private QuetesModule quetes;
+    private NiveauxModule niveaux;
 
     @Override
     public void onEnable() {
@@ -46,9 +48,17 @@ public final class Blockoxia extends JavaPlugin {
         new DecoTool(this).enable();
         new HubPad(this).enable();
         new HubNpcs(this, gems).enable();
-        // module tout neuf (01/12) : s'il plante au demarrage, il ne doit pas eteindre le reste du plugin
+        // modules tout neufs (01/12) : s'ils plantent au demarrage, ils ne doivent pas eteindre le reste du plugin
+        try {
+            niveaux = new NiveauxModule(this, gems);
+            niveaux.enable();
+        } catch (RuntimeException e) {
+            niveaux = null;
+            getLogger().severe("Niveaux : le module n'a pas demarre : " + e);
+        }
         try {
             quetes = new QuetesModule(this, gems);
+            quetes.setNiveaux(niveaux);
             quetes.enable();
         } catch (RuntimeException e) {
             quetes = null;
@@ -63,6 +73,9 @@ public final class Blockoxia extends JavaPlugin {
         }
         if (quetes != null) {
             quetes.disable();
+        }
+        if (niveaux != null) {
+            niveaux.disable();
         }
     }
 
