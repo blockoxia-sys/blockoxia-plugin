@@ -1,0 +1,68 @@
+name: Blockoxia
+version: 1.0.0
+main: fr.blockox.Blockoxia
+api-version: '1.21'
+load: STARTUP
+loadbefore: [Multiverse-Core]
+author: Blockox Studio
+description: Le coeur de Blockoxia (parcelles du Creatif, grades animes)
+commands:
+  plot:
+    description: Les parcelles du Creatif
+    usage: /plot
+    aliases: [p, parcelle, parcelles]
+  modes:
+    description: La fenetre pour choisir son mode (Survie, Creatif, Prison)
+    usage: /modes
+    aliases: [jouer, mode]
+  gemmes:
+    description: "Tes Gemmes (la monnaie de la boutique). Admin et boutique : donner, retirer, voir"
+    usage: /gemmes
+    aliases: [gems, gemme]
+  recompense:
+    description: "La recompense du jour (plus grosse si tu reviens plusieurs jours de suite)"
+    usage: /recompense
+    aliases: [recompenses, daily, quotidien]
+  magasin:
+    description: "Le magasin en jeu : acheter et porter des cosmetiques"
+    usage: /magasin
+    aliases: [shop, boutique]
+  cosmetique:
+    description: "Essayer un cosmetique de tete (chapeau, couronne)"
+    usage: /cosmetique <nom|retirer>
+    permission: blockoxia.cosmetics.test
+    aliases: [cosmetiques, cosm]
+permissions:
+  blockoxia.dev.creatif:
+    description: "Creatif automatique au hub et au Creatif (les devs ; en Survie on reste en survie)"
+    default: op
+  blockoxia.cosmetics.test:
+    description: "Essayer les cosmetiques avant leur vente (staff)"
+    default: op
+  blockoxia.gems.admin:
+    description: "Donner, retirer et voir les gemmes des joueurs (la console de Tebex l a toujours)"
+    default: op
+  blockoxia.plots.admin:
+    description: Construire partout et posseder autant de parcelles que voulu
+    default: op
+  blockoxia.plots.bonus:
+    description: Une parcelle de plus (Premium)
+    default: false
+  blockoxia.plots.2:
+    default: false
+  blockoxia.plots.3:
+    default: false
+  blockoxia.plots.4:
+    default: false
+  blockoxia.plots.5:
+    default: false
+  blockoxia.grade.dev:
+    default: false
+  blockoxia.grade.premium:
+    default: false
+  blockoxia.grade.diamant:
+    default: false
+  blockoxia.grade.or:
+    default: false
+  blockoxia.grade.fer:
+    default: false

@@ -1,0 +1,14 @@
+# Fichiers fabriques ou propres a chaque PC : jamais dans git
+build/
+jdk/
+jdk.zip
+jdk_tmp/
+__pycache__/
+*.jar
+*.zip
+serveur_local.txt
+
+# Secrets (au cas ou)
+playit.toml
+console.json
+compte.bin

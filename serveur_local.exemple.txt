@@ -1,0 +1,5 @@
+# Copie ce fichier en serveur_local.txt (pas dans git) et mets TES dossiers.
+# Meox : serveur = le vrai serveur, test = Blockoxia_Dev.
+# Mathéo : ton serveur de test sur les deux lignes.
+serveur=C:\Users\TON_NOM\Documents\PROJETS\Blockoxia_Serveur
+test=C:\Users\TON_NOM\Documents\PROJETS\Blockoxia_Dev
