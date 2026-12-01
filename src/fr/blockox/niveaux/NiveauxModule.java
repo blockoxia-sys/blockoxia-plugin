@@ -156,15 +156,16 @@ public final class NiveauxModule implements Listener, CommandExecutor {
         return base + (long) step * level;
     }
 
-    /** {niveau, XP deja faite dans ce niveau, XP du niveau} pour une XP totale. */
+    /** {niveau, XP deja faite dans ce niveau, XP du niveau} pour une XP totale. On COMMENCE au niveau 1 (01/12) : le
+     * jeu n'ecrit jamais "LVL 0" au-dessus de la barre (il cache le niveau 0), un nouveau joueur ne verrait rien. */
     private long[] levelOf(long total) {
-        int level = 0;
+        int level = 1;
         long rest = total;
-        while (rest >= need(level)) {
-            rest -= need(level);
+        while (rest >= need(level - 1)) {
+            rest -= need(level - 1);
             level++;
         }
-        return new long[]{level, rest, need(level)};
+        return new long[]{level, rest, need(level - 1)};
     }
 
     public int level(UUID id) {
@@ -271,7 +272,8 @@ public final class NiveauxModule implements Listener, CommandExecutor {
               minute-de-jeu: 1
               quete-du-jour: 40
               serie-de-quetes: 60
-            # l'XP pour monter : 100 pour le niveau 1, puis 25 de plus a chaque niveau (125, 150, ...)
+            # on commence au niveau 1 ; l'XP pour monter : 100 pour passer au niveau 2, puis 25 de plus a chaque
+            # niveau (125, 150, ...)
             xp-par-niveau:
               depart: 100
               en-plus-a-chaque-niveau: 25

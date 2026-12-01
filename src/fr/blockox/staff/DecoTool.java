@@ -569,7 +569,19 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             Map.entry("lucky_cadeau", "Lucky box cadeau de Noël"), Map.entry("cle_commun", "Clé commune (tourne)"), Map.entry("cle_peu_commun", "Clé peu commune (tourne)"),
             Map.entry("cle_rare", "Clé rare (tourne)"), Map.entry("cle_epique", "Clé épique (tourne)"),
             Map.entry("cle_legendaire", "Clé légendaire (tourne)"), Map.entry("cle_mythique", "Clé mythique (tourne)"), Map.entry("portail_survie", "Portail Survie"),
-            Map.entry("portail_creatif", "Portail Créatif"), Map.entry("portail_prison", "Portail Prison"));
+            Map.entry("portail_creatif", "Portail Créatif"), Map.entry("portail_prison", "Portail Prison"),
+            // le pack mapping (01/12)
+            Map.entry("colonne_base", "Colonne : base"), Map.entry("colonne_fut", "Colonne : fût (s'empile)"),
+            Map.entry("colonne_chapiteau", "Colonne : chapiteau"), Map.entry("pilier_quartz", "Pilier en quartz (s'empile)"),
+            Map.entry("pilier_pierre", "Pilier en pierre (s'empile)"),
+            Map.entry("tapis_escalier", "Tapis d'escalier (clic sur une marche)"), Map.entry("tapis", "Tapis rouge"),
+            Map.entry("rampe_escalier_gauche", "Rampe d'escalier, à gauche (clic sur une marche)"),
+            Map.entry("rampe_escalier_droite", "Rampe d'escalier, à droite (clic sur une marche)"),
+            Map.entry("balustrade", "Balustrade"), Map.entry("balustrade_poteau", "Poteau de balustrade"),
+            Map.entry("socle_mur", "Socle de mur (clic sur le mur)"), Map.entry("corniche", "Corniche (clic sur le mur)"),
+            Map.entry("pilastre_mur", "Pilastre (clic sur le mur)"), Map.entry("console_mur", "Console de balcon (clic sur le mur)"),
+            Map.entry("contrefort", "Contrefort (clic sur le mur)"), Map.entry("lanterne_murale", "Lanterne murale (clic sur le mur)"),
+            Map.entry("arche_porte", "Porte en arche (3 × 3)"));
 
     private static String label(String name) {
         String l = LABELS.get(name);
@@ -658,10 +670,13 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
         }
     }
 
-    /** La palette : un coffre avec un decor par case, son vrai modele 3D en icone. */
+    /** La palette : un coffre avec un decor par case, son vrai modele 3D en icone. En PAGES de 45 (01/12 : plus de 54
+     * decors, les derniers n'apparaissaient plus) ; la ligne du bas sert a tourner les pages. */
     private static final class Palette implements org.bukkit.inventory.InventoryHolder {
         private org.bukkit.inventory.Inventory inv;
         private final List<String> names = new ArrayList<>();
+        private int page;
+        private int pages;
 
         @Override
         public org.bukkit.inventory.Inventory getInventory() {
@@ -669,12 +684,40 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
         }
     }
 
+    private static final int PER_PAGE = 45, PREV_SLOT = 45, NEXT_SLOT = 53;
+
     private void openPalette(Player p) {
+        openPalette(p, 0);
+    }
+
+    private ItemStack button(Material material, String text) {
+        ItemStack item = new ItemStack(material);
+        ItemMeta meta = item.getItemMeta();
+        meta.displayName(Component.text(text, NamedTextColor.YELLOW)
+                .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false));
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private void openPalette(Player p, int page) {
         Palette pal = new Palette();
-        int size = Math.min(54, Math.max(9, (decos.size() + 8) / 9 * 9));
-        pal.inv = Bukkit.createInventory(pal, size, Component.text("Choisis un décor", NamedTextColor.DARK_GRAY));
+        pal.pages = Math.max(1, (decos.size() + PER_PAGE - 1) / PER_PAGE);
+        pal.page = Math.max(0, Math.min(page, pal.pages - 1));
+        pal.inv = Bukkit.createInventory(pal, 54, Component.text("Choisis un décor · page " + (pal.page + 1) + "/"
+                + pal.pages, NamedTextColor.DARK_GRAY));
+        if (pal.page > 0) {
+            pal.inv.setItem(PREV_SLOT, button(Material.ARROW, "◀ Page précédente"));
+        }
+        if (pal.page < pal.pages - 1) {
+            pal.inv.setItem(NEXT_SLOT, button(Material.ARROW, "Page suivante ▶"));
+        }
+        int index = -1;
         for (Deco deco : decos.values()) {
-            if (pal.names.size() >= size) {
+            index++;
+            if (index < pal.page * PER_PAGE) {
+                continue;
+            }
+            if (pal.names.size() >= PER_PAGE) {
                 break;
             }
             ItemStack icon = new ItemStack(Material.PAPER);
@@ -761,7 +804,16 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                 return;
             }
             e.setCancelled(true);
-            if (!(e.getWhoClicked() instanceof Player p) || e.getRawSlot() < 0 || e.getRawSlot() >= pal.names.size()) {
+            if (!(e.getWhoClicked() instanceof Player p)) {
+                return;
+            }
+            int slot = e.getRawSlot();
+            if ((slot == PREV_SLOT && pal.page > 0) || (slot == NEXT_SLOT && pal.page < pal.pages - 1)) {
+                int to = pal.page + (slot == NEXT_SLOT ? 1 : -1);
+                Bukkit.getScheduler().runTask(plugin, () -> openPalette(p, to));   // rouvrir apres le clic
+                return;
+            }
+            if (slot < 0 || slot >= pal.names.size()) {
                 return;
             }
             String name = pal.names.get(e.getRawSlot());
@@ -1135,5 +1187,45 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                 particules: {type: PORTAL, zone: [-11, -14, 6, 27, 18, 10], par-seconde: 8}
                 portail: {message: "La Prison arrive bientôt ! Suis les nouveautés sur blockoxia.com"}
                 zone-portail: [-11, -14, 4, 27, 18, 12]
+              # le pack MAPPING (Blockoxia_Pack/modeles_deco/mapping.py) : des pieces a l'echelle 1, qui s'empilent
+              colonne_base:
+                boite: [0.5, 0, 0.5, 15.5, 16, 15.5]
+              colonne_fut:
+                boite: [2.5, 0, 2.5, 13.5, 16, 13.5]
+              colonne_chapiteau:
+                boite: [0, 0, 0, 16, 16, 16]
+              pilier_quartz:
+                boite: [2, 0, 2, 14, 16, 14]
+              pilier_pierre:
+                boite: [2, 0, 2, 14, 16, 14]
+              # les pieces d'escalier se dessinent dans la marche du jeu : on clique le dessus de la marche
+              tapis_escalier:
+                hauteur-centre: -0.5
+              tapis:
+                hauteur-centre: 0.5
+              rampe_escalier_gauche:
+                hauteur-centre: -0.5
+              rampe_escalier_droite:
+                hauteur-centre: -0.5
+              balustrade:
+                boite: [0, 0, 6, 16, 16, 10]
+              balustrade_poteau:
+                boite: [4, 0, 4, 12, 20, 12]
+              # les pieces murales : le dos contre le mur, on clique le mur
+              socle_mur:
+                hauteur-centre: 0.5
+              corniche:
+                hauteur-centre: 0.5
+              pilastre_mur:
+                hauteur-centre: 0.5
+              console_mur:
+                hauteur-centre: 0.5
+              contrefort:
+                boites: [[3, 0, 2, 13, 11, 16], [4, 16, 6, 12, 32, 16]]
+              lanterne_murale:
+                lumiere: [[8, 6, 9]]
+              arche_porte:
+                hauteur-centre: 1.5
+                boites: [[-16, -16, 3, -8, 20, 13], [24, -16, 3, 32, 20, 13], [-16, 20, 3, 32, 32, 13]]
             """;
 }
