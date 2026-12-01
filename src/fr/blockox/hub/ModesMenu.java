@@ -81,7 +81,10 @@ public final class ModesMenu implements CommandExecutor {
         DialogBase base = DialogBase.builder(text("CHOISIS TON MODE", GOLD).decorate(TextDecoration.BOLD))
                 .canCloseWithEscape(true)
                 .afterAction(DialogBase.DialogAfterAction.CLOSE)
-                .body(List.of(DialogBody.plainMessage(cards.build(), 3 * CARD_WIDTH + 12),
+                // largeur large : si la ligne des cartes depasse, le jeu la coupe et le bout de la carte PRISON (le
+                // cube a barreaux) passe a la ligne, centre, par-dessus la carte CREATIF (vu le 01/12). La ligne est
+                // centree, donc la marge ne decale rien.
+                .body(List.of(DialogBody.plainMessage(cards.build(), 3 * CARD_WIDTH + 100),
                         DialogBody.plainMessage(text("Clique sur un mode pour y aller. Tu reviens au hub avec /hub.", GRAY))))
                 .build();
         return Dialog.create(b -> b.empty().base(base).type(DialogType.multiAction(List.of(survie, creatif, prison))
