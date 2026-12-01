@@ -8,73 +8,174 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
+import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
+import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.Particle;
+import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.util.Transformation;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
-/** L'OUTIL DES DECORS (Meox, 01/12 : "on importe et on PLACE dans la map les elements, un shop, un marche"). Les modeles
- * 3D du pack (Blockoxia_Pack/modeles_deco/, faits dans Blockbench) se posent dans la map SANS MOD, par une entite
- * item_display qui affiche le modele, et des barrieres invisibles dedans pour qu'on ne passe pas au travers.
+/** L'OUTIL DES DECORS (Meox, 01/12 : "on importe et on PLACE dans la map les elements, comme Paladium ; et qu'on puisse
+ * ANIMER ; des effets de feuilles"). Les modeles 3D du pack (Blockoxia_Pack/modeles_deco/, faits dans Blockbench) se
+ * posent dans la map SANS MOD : une entite item_display par morceau, des barrieres invisibles dedans.
  *   /deco <nom>      : le decor apparait 3 blocs devant toi, tourne vers toi
  *   /deco tourner    : le decor le plus proche tourne d'un quart de tour
- *   /deco retirer    : enleve le decor le plus proche (et ses barrieres)
- * Les decors restent (sauvegardes avec le monde). Chaque decor a sa boite de collision dans decors.yml. */
+ *   /deco retirer    : enleve le decor le plus proche (ses morceaux, ses barrieres, sa lumiere)
+ * decors.yml decrit chaque decor : ses morceaux (le fixe et l'anime), l'animation (balance, tourne, flotte), les
+ * particules (des feuilles qui tombent), les blocs de lumiere. L'animation est faite par le serveur toutes les
+ * 10 ticks, et le jeu la lisse entre deux (interpolation des item_display) : aucun mod, presque rien a calculer. */
 public final class DecoTool implements CommandExecutor, TabCompleter {
     public static final String PERMISSION = "blockoxia.dev.deco";
+    private static final int STEP = 10;                     // ticks entre deux poses de l'animation
 
-    private record Deco(String name, double centerHeight, double[] box) {
+    private record Part(String model, String anim, String axis, double[] pivot, double amplitude, double period) {
+    }
+
+    private record Deco(String name, double centerHeight, double[] box, List<Part> parts, Particle particle,
+                        Color color, double[] zone, double perSecond, List<double[]> lights) {
     }
 
     private final JavaPlugin plugin;
-    private final NamespacedKey nameKey;
-    private final NamespacedKey barriersKey;
+    private final NamespacedKey nameKey, partKey, groupKey, blocksKey;
     private final Map<String, Deco> decos = new LinkedHashMap<>();
+    private final Random random = new Random();
 
     public DecoTool(JavaPlugin plugin) {
         this.plugin = plugin;
         this.nameKey = new NamespacedKey(plugin, "deco");
-        this.barriersKey = new NamespacedKey(plugin, "deco_barrieres");
+        this.partKey = new NamespacedKey(plugin, "deco_morceau");
+        this.groupKey = new NamespacedKey(plugin, "deco_groupe");
+        this.blocksKey = new NamespacedKey(plugin, "deco_barrieres");
     }
 
     public void enable() {
-        File file = new File(plugin.getDataFolder(), "decors.yml");
-        if (!file.exists()) {
-            try {
-                Files.createDirectories(file.getParentFile().toPath());
-                Files.writeString(file.toPath(), DEFAULTS, StandardCharsets.UTF_8);
-            } catch (IOException e) {
-                plugin.getLogger().warning("decors.yml non cree : " + e.getMessage());
-            }
-        }
-        ConfigurationSection s = YamlConfiguration.loadConfiguration(file).getConfigurationSection("decors");
-        if (s != null) {
-            for (String name : s.getKeys(false)) {
-                List<Double> box = s.getDoubleList(name + ".boite");
-                double[] b = box.size() == 6 ? box.stream().mapToDouble(Double::doubleValue).toArray() : new double[0];
-                decos.put(name, new Deco(name, s.getDouble(name + ".hauteur-centre", 0.5), b));
-            }
-        }
+        load();
         if (plugin.getCommand("deco") != null) {
             plugin.getCommand("deco").setExecutor(this);
             plugin.getCommand("deco").setTabCompleter(this);
         }
+        Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 40L, STEP);
     }
+
+    // ---------- les reglages ----------
+
+    private void load() {
+        File file = new File(plugin.getDataFolder(), "decors.yml");
+        try {
+            if (!file.exists()) {
+                Files.createDirectories(file.getParentFile().toPath());
+                Files.writeString(file.toPath(), DEFAULTS, StandardCharsets.UTF_8);
+            }
+        } catch (IOException e) {
+            plugin.getLogger().warning("decors.yml non cree : " + e.getMessage());
+        }
+        YamlConfiguration yml = YamlConfiguration.loadConfiguration(file);
+        // les decors ajoutes depuis (dans le code) arrivent dans le fichier sans toucher a ceux deja regles
+        try {
+            YamlConfiguration def = new YamlConfiguration();
+            def.loadFromString(DEFAULTS);
+            ConfigurationSection d = def.getConfigurationSection("decors");
+            boolean changed = false;
+            if (d != null) {
+                for (String k : d.getKeys(false)) {
+                    if (!yml.contains("decors." + k)) {
+                        yml.set("decors." + k, d.get(k));
+                        changed = true;
+                    }
+                }
+            }
+            if (changed) {
+                yml.save(file);
+            }
+        } catch (InvalidConfigurationException | IOException e) {
+            plugin.getLogger().warning("decors.yml : decors par defaut non ajoutes : " + e.getMessage());
+        }
+        ConfigurationSection s = yml.getConfigurationSection("decors");
+        if (s == null) {
+            return;
+        }
+        for (String name : s.getKeys(false)) {
+            ConfigurationSection c = s.getConfigurationSection(name);
+            if (c == null) {
+                continue;
+            }
+            List<Part> parts = new ArrayList<>();
+            if (c.isList("parties")) {
+                for (Map<?, ?> m : c.getMapList("parties")) {
+                    parts.add(new Part(String.valueOf(m.get("modele")), m.get("animation") == null ? null
+                            : String.valueOf(m.get("animation")), m.get("axe") == null ? "y" : String.valueOf(m.get("axe")),
+                            nums(m.get("pivot"), 3, new double[]{8, 8, 8}), num(m.get("amplitude"), 5), num(m.get("periode"), 3)));
+                }
+            } else {
+                parts.add(new Part(name, c.getString("animation"), c.getString("axe", "y"),
+                        nums(c.getList("pivot"), 3, new double[]{8, 8, 8}), c.getDouble("amplitude", 5), c.getDouble("periode", 3)));
+            }
+            Particle particle = null;
+            Color color = null;
+            double[] zone = null;
+            double perSecond = 0;
+            ConfigurationSection p = c.getConfigurationSection("particules");
+            if (p != null) {
+                try {
+                    particle = Particle.valueOf(p.getString("type", "CHERRY_LEAVES"));
+                } catch (IllegalArgumentException e) {
+                    plugin.getLogger().warning("decors.yml : particule inconnue pour " + name);
+                }
+                double[] rgb = nums(p.getList("couleur"), 3, new double[]{96, 160, 70});
+                color = Color.fromRGB((int) rgb[0], (int) rgb[1], (int) rgb[2]);
+                zone = nums(p.getList("zone"), 6, new double[]{0, 0, 0, 16, 16, 16});
+                perSecond = p.getDouble("par-seconde", 1);
+            }
+            List<double[]> lights = new ArrayList<>();
+            for (Object o : c.getList("lumiere", List.of())) {
+                lights.add(nums(o, 3, new double[]{8, 8, 8}));
+            }
+            decos.put(name, new Deco(name, c.getDouble("hauteur-centre", 0.5), nums(c.getList("boite"), 6, new double[0]),
+                    parts, particle, color, zone, perSecond, lights));
+        }
+        plugin.getLogger().info("Decors 3D : " + decos.size());
+    }
+
+    private static double num(Object o, double def) {
+        return o instanceof Number n ? n.doubleValue() : def;
+    }
+
+    private static double[] nums(Object o, int size, double[] def) {
+        if (!(o instanceof List<?> l) || l.size() != size) {
+            return def;
+        }
+        double[] out = new double[size];
+        for (int i = 0; i < size; i++) {
+            out[i] = num(l.get(i), 0);
+        }
+        return out;
+    }
+
+    // ---------- les commandes ----------
 
     private static Component msg(String s, NamedTextColor c) {
         return Component.text(s, c);
@@ -91,40 +192,43 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             return true;
         }
         if (args.length == 0) {
-            p.sendMessage(msg("/deco <" + String.join("|", decos.keySet()) + "> · /deco tourner · /deco retirer",
-                    NamedTextColor.GOLD));
+            p.sendMessage(msg("/deco <nom> · /deco tourner · /deco retirer", NamedTextColor.GOLD));
+            p.sendMessage(msg("Décors : " + String.join(", ", decos.keySet()), NamedTextColor.GRAY));
             return true;
         }
         switch (args[0].toLowerCase()) {
             case "retirer" -> {
-                ItemDisplay d = nearest(p);
-                if (d == null) {
+                List<ItemDisplay> group = nearestGroup(p);
+                if (group.isEmpty()) {
                     p.sendMessage(msg("Aucun décor à moins de 8 blocs.", NamedTextColor.RED));
-                } else {
-                    clearBarriers(d);
-                    d.remove();
-                    p.sendMessage(msg("Décor retiré.", NamedTextColor.GREEN));
+                    return true;
                 }
+                for (ItemDisplay d : group) {
+                    clearBlocks(d);
+                    d.remove();
+                }
+                p.sendMessage(msg("Décor retiré.", NamedTextColor.GREEN));
             }
             case "tourner" -> {
-                ItemDisplay d = nearest(p);
-                if (d == null) {
+                List<ItemDisplay> group = nearestGroup(p);
+                if (group.isEmpty()) {
                     p.sendMessage(msg("Aucun décor à moins de 8 blocs.", NamedTextColor.RED));
-                } else {
-                    Deco deco = decos.get(d.getPersistentDataContainer().get(nameKey, PersistentDataType.STRING));
-                    clearBarriers(d);
-                    d.setRotation(d.getYaw() + 90, 0);
-                    if (deco != null) {
-                        placeBarriers(d, deco);
-                    }
-                    p.sendMessage(msg("Décor tourné d'un quart de tour.", NamedTextColor.GREEN));
+                    return true;
                 }
+                for (ItemDisplay d : group) {
+                    clearBlocks(d);
+                    d.setRotation(d.getYaw() + 90, 0);
+                }
+                Deco deco = decos.get(group.get(0).getPersistentDataContainer().get(nameKey, PersistentDataType.STRING));
+                if (deco != null) {
+                    placeBlocks(group.get(0), deco);
+                }
+                p.sendMessage(msg("Décor tourné d'un quart de tour.", NamedTextColor.GREEN));
             }
             default -> {
                 Deco deco = decos.get(args[0].toLowerCase());
                 if (deco == null) {
-                    p.sendMessage(msg("Décor inconnu. Les décors : " + String.join(", ", decos.keySet()),
-                            NamedTextColor.RED));
+                    p.sendMessage(msg("Décor inconnu. Les décors : " + String.join(", ", decos.keySet()), NamedTextColor.RED));
                     return true;
                 }
                 place(p, deco);
@@ -133,7 +237,7 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
         return true;
     }
 
-    /** Le decor 3 blocs devant le joueur, sur le meme sol, tourne d'un quart de tour pres pour faire face au joueur. */
+    /** Le decor 3 blocs devant le joueur, sur le meme sol, tourne d'un quart de tour pres pour lui faire face. */
     private void place(Player p, Deco deco) {
         float yaw = Math.round(p.getLocation().getYaw() / 90f) * 90f;
         double rad = Math.toRadians(yaw);
@@ -141,55 +245,80 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
         int bx = feet.getX() + (int) Math.round(-Math.sin(rad) * 3);
         int bz = feet.getZ() + (int) Math.round(Math.cos(rad) * 3);
         Location at = new Location(p.getWorld(), bx + 0.5, feet.getY() + deco.centerHeight(), bz + 0.5, yaw, 0);
-        ItemStack item = new ItemStack(Material.PAPER);
-        ItemMeta meta = item.getItemMeta();
-        meta.setItemModel(new NamespacedKey("blockoxia", deco.name()));
-        item.setItemMeta(meta);
-        ItemDisplay d = p.getWorld().spawn(at, ItemDisplay.class, e -> {
-            e.setItemStack(item);
-            e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
-            e.setViewRange(2.0f);
-            e.setPersistent(true);
-            e.getPersistentDataContainer().set(nameKey, PersistentDataType.STRING, deco.name());
-        });
-        placeBarriers(d, deco);
+        String group = UUID.randomUUID().toString();
+        ItemDisplay first = null;
+        for (int i = 0; i < deco.parts().size(); i++) {
+            Part part = deco.parts().get(i);
+            ItemStack item = new ItemStack(Material.PAPER);
+            ItemMeta meta = item.getItemMeta();
+            meta.setItemModel(new NamespacedKey("blockoxia", part.model()));
+            item.setItemMeta(meta);
+            int index = i;
+            ItemDisplay d = p.getWorld().spawn(at, ItemDisplay.class, e -> {
+                e.setItemStack(item);
+                e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
+                e.setViewRange(2.0f);
+                e.setPersistent(true);
+                PersistentDataContainer pdc = e.getPersistentDataContainer();
+                pdc.set(nameKey, PersistentDataType.STRING, deco.name());
+                pdc.set(partKey, PersistentDataType.INTEGER, index);
+                pdc.set(groupKey, PersistentDataType.STRING, group);
+            });
+            if (first == null) {
+                first = d;
+            }
+        }
+        placeBlocks(first, deco);
         p.sendMessage(msg("Décor « " + deco.name() + " » posé. Pas dans le bon sens ? /deco tourner", NamedTextColor.GREEN));
     }
 
-    /** Les barrieres : chaque bloc vide dont le centre tombe dans la boite du modele (tournee comme le decor). */
-    private void placeBarriers(ItemDisplay d, Deco deco) {
-        double[] b = deco.box();
-        if (b.length != 6) {
-            return;
-        }
+    // ---------- du repere du modele (unites de Blockbench) au monde, et retour ----------
+
+    private static Location toWorld(Location c, double mx, double my, double mz) {
+        double rad = Math.toRadians(c.getYaw());
+        double x = (mx - 8) / 16, y = (my - 8) / 16, z = (mz - 8) / 16;
+        return new Location(c.getWorld(), c.getX() + x * Math.cos(rad) - z * Math.sin(rad), c.getY() + y,
+                c.getZ() + x * Math.sin(rad) + z * Math.cos(rad));
+    }
+
+    /** Les barrieres (chaque bloc vide dont le centre tombe dans la boite du modele) et les blocs de lumiere. */
+    private void placeBlocks(ItemDisplay d, Deco deco) {
         Location c = d.getLocation();
         double rad = Math.toRadians(c.getYaw());
         double cos = Math.cos(rad), sin = Math.sin(rad);
         StringBuilder done = new StringBuilder();
-        int r = 4;
-        for (int dx = -r; dx <= r; dx++) {
-            for (int dz = -r; dz <= r; dz++) {
-                for (int dy = -3; dy <= 3; dy++) {
-                    Block block = c.getWorld().getBlockAt(c.getBlockX() + dx, c.getBlockY() + dy, c.getBlockZ() + dz);
-                    // le centre du bloc, ramene dans le repere du modele (16 unites = 1 bloc, centre du modele = 8, 8, 8)
-                    double wx = block.getX() + 0.5 - c.getX(), wy = block.getY() + 0.5 - c.getY(), wz = block.getZ() + 0.5 - c.getZ();
-                    double mx = wx * cos + wz * sin, mz = -wx * sin + wz * cos;
-                    double ux = mx * 16 + 8, uy = wy * 16 + 8, uz = mz * 16 + 8;
-                    if (ux < b[0] || ux > b[3] || uy < b[1] || uy > b[4] || uz < b[2] || uz > b[5]) {
-                        continue;
-                    }
-                    if (block.getType() == Material.AIR) {
-                        block.setType(Material.BARRIER, false);
-                        done.append(block.getX()).append(',').append(block.getY()).append(',').append(block.getZ()).append(';');
+        double[] b = deco.box();
+        if (b.length == 6) {
+            for (int dx = -4; dx <= 4; dx++) {
+                for (int dz = -4; dz <= 4; dz++) {
+                    for (int dy = -3; dy <= 3; dy++) {
+                        Block block = c.getWorld().getBlockAt(c.getBlockX() + dx, c.getBlockY() + dy, c.getBlockZ() + dz);
+                        double wx = block.getX() + 0.5 - c.getX(), wy = block.getY() + 0.5 - c.getY();
+                        double wz = block.getZ() + 0.5 - c.getZ();
+                        double ux = (wx * cos + wz * sin) * 16 + 8, uy = wy * 16 + 8, uz = (-wx * sin + wz * cos) * 16 + 8;
+                        if (ux < b[0] || ux > b[3] || uy < b[1] || uy > b[4] || uz < b[2] || uz > b[5]) {
+                            continue;
+                        }
+                        if (block.getType() == Material.AIR) {
+                            block.setType(Material.BARRIER, false);
+                            done.append(block.getX()).append(',').append(block.getY()).append(',').append(block.getZ()).append(';');
+                        }
                     }
                 }
             }
         }
-        d.getPersistentDataContainer().set(barriersKey, PersistentDataType.STRING, done.toString());
+        for (double[] l : deco.lights()) {
+            Block block = toWorld(c, l[0], l[1], l[2]).getBlock();
+            if (block.getType() == Material.AIR) {
+                block.setType(Material.LIGHT, false);
+                done.append(block.getX()).append(',').append(block.getY()).append(',').append(block.getZ()).append(';');
+            }
+        }
+        d.getPersistentDataContainer().set(blocksKey, PersistentDataType.STRING, done.toString());
     }
 
-    private void clearBarriers(ItemDisplay d) {
-        String s = d.getPersistentDataContainer().get(barriersKey, PersistentDataType.STRING);
+    private void clearBlocks(ItemDisplay d) {
+        String s = d.getPersistentDataContainer().get(blocksKey, PersistentDataType.STRING);
         if (s == null) {
             return;
         }
@@ -199,14 +328,15 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                 continue;
             }
             Block block = d.getWorld().getBlockAt(Integer.parseInt(xyz[0]), Integer.parseInt(xyz[1]), Integer.parseInt(xyz[2]));
-            if (block.getType() == Material.BARRIER) {
+            if (block.getType() == Material.BARRIER || block.getType() == Material.LIGHT) {
                 block.setType(Material.AIR, false);
             }
         }
-        d.getPersistentDataContainer().remove(barriersKey);
+        d.getPersistentDataContainer().remove(blocksKey);
     }
 
-    private ItemDisplay nearest(Player p) {
+    /** Tous les morceaux du decor le plus proche (a moins de 8 blocs). */
+    private List<ItemDisplay> nearestGroup(Player p) {
         ItemDisplay best = null;
         double bestD = 64;
         for (Entity e : p.getNearbyEntities(8, 8, 8)) {
@@ -218,7 +348,103 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                 }
             }
         }
-        return best;
+        List<ItemDisplay> out = new ArrayList<>();
+        if (best == null) {
+            return out;
+        }
+        String group = best.getPersistentDataContainer().get(groupKey, PersistentDataType.STRING);
+        if (group == null) {
+            out.add(best);
+            return out;
+        }
+        for (Entity e : best.getNearbyEntities(16, 16, 16)) {
+            if (e instanceof ItemDisplay d && group.equals(d.getPersistentDataContainer().get(groupKey, PersistentDataType.STRING))) {
+                out.add(d);
+            }
+        }
+        out.add(best);
+        out.sort((a, b) -> Integer.compare(partOf(a), partOf(b)));
+        return out;
+    }
+
+    private int partOf(ItemDisplay d) {
+        Integer i = d.getPersistentDataContainer().get(partKey, PersistentDataType.INTEGER);
+        return i == null ? 0 : i;
+    }
+
+    // ---------- l'animation et les particules ----------
+
+    private void tick() {
+        double now = System.currentTimeMillis() / 1000.0 + STEP / 20.0;      // la pose a atteindre a la fin du pas
+        for (World w : Bukkit.getWorlds()) {
+            if (w.getPlayers().isEmpty()) {
+                continue;
+            }
+            for (ItemDisplay d : w.getEntitiesByClass(ItemDisplay.class)) {
+                String name = d.getPersistentDataContainer().get(nameKey, PersistentDataType.STRING);
+                Deco deco = name == null ? null : decos.get(name);
+                if (deco == null) {
+                    continue;
+                }
+                int index = partOf(d);
+                Part part = index < deco.parts().size() ? deco.parts().get(index) : null;
+                boolean animated = part != null && part.anim() != null;
+                boolean leaves = index == 0 && deco.particle() != null;
+                if (!animated && !leaves) {
+                    continue;
+                }
+                if (d.getLocation().getNearbyPlayers(48).isEmpty()) {
+                    continue;
+                }
+                if (animated) {
+                    d.setInterpolationDelay(0);
+                    d.setInterpolationDuration(STEP);
+                    d.setTransformation(pose(part, now + (d.getUniqueId().hashCode() & 1023) / 97.0));
+                }
+                if (leaves) {
+                    double want = deco.perSecond() * STEP / 20.0;
+                    int n = (int) want + (random.nextDouble() < want - (int) want ? 1 : 0);
+                    double[] z = deco.zone();
+                    for (int k = 0; k < n; k++) {
+                        Location at = toWorld(d.getLocation(), z[0] + random.nextDouble() * (z[3] - z[0]),
+                                z[1] + random.nextDouble() * (z[4] - z[1]), z[2] + random.nextDouble() * (z[5] - z[2]));
+                        Class<?> type = deco.particle().getDataType();
+                        if (type == Color.class) {
+                            w.spawnParticle(deco.particle(), at, 1, 0, 0, 0, 0, deco.color());
+                        } else if (type == Void.class) {
+                            w.spawnParticle(deco.particle(), at, 1, 0, 0, 0, 0);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** La pose d'un morceau anime au temps t : une rotation autour d'un pivot (balance, tourne) ou une hauteur (flotte). */
+    private static Transformation pose(Part part, double t) {
+        double phase = t / part.period() * Math.PI * 2;
+        Quaternionf q = new Quaternionf();
+        Vector3f lift = new Vector3f();
+        switch (part.anim()) {
+            case "balance" -> {
+                float a = (float) Math.toRadians(part.amplitude() * Math.sin(phase));
+                switch (part.axis()) {
+                    case "x" -> q.rotationX(a);
+                    case "z" -> q.rotationZ(a);
+                    default -> q.rotationY(a);
+                }
+            }
+            case "tourne" -> q.rotationY((float) (phase % (Math.PI * 2)));
+            case "flotte" -> lift.set(0, (float) (part.amplitude() / 16.0 * Math.sin(phase)), 0);
+            default -> {
+            }
+        }
+        // tourner autour du pivot : translation = pivot - rotation(pivot) (le modele est centre sur 8, 8, 8)
+        Vector3f pivot = new Vector3f((float) ((part.pivot()[0] - 8) / 16), (float) ((part.pivot()[1] - 8) / 16),
+                (float) ((part.pivot()[2] - 8) / 16));
+        Vector3f turned = q.transform(new Vector3f(pivot));
+        Vector3f translation = pivot.sub(turned).add(lift);
+        return new Transformation(translation, q, new Vector3f(1, 1, 1), new Quaternionf());
     }
 
     @Override
@@ -241,14 +467,106 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
 
     private static final String DEFAULTS = """
             # Les DECORS 3D du hub : les modeles du pack (Blockoxia_Pack/modeles_deco/<nom>.json, faits dans Blockbench).
-            # hauteur-centre : de combien le centre du modele est au-dessus du sol, en blocs (un modele dont le sol est a
+            # hauteur-centre : de combien le centre du modele est au-dessus du sol, en blocs (modele dont le sol est a
             #   y = -16 dans Blockbench : 1.5 ; a y = 0 : 0.5).
-            # boite : la place ou l'on ne doit pas passer, dans les unites de Blockbench [x1, y1, z1, x2, y2, z2] (des
-            #   barrieres invisibles y sont posees). Sans boite : aucune barriere.
+            # boite : la place ou l'on ne passe pas, en unites de Blockbench [x1, y1, z1, x2, y2, z2] (des barrieres
+            #   invisibles). Sans boite : aucune barriere.
+            # parties : les morceaux (un modele chacun) ; un morceau peut etre anime :
+            #   animation: balance (axe x, y ou z, autour du pivot, amplitude en degres, periode en secondes),
+            #   tourne (autour de y, une periode = un tour), flotte (monte et descend de "amplitude" unites).
+            # particules : des feuilles qui tombent (type : CHERRY_LEAVES, TINTED_LEAVES avec couleur, PALE_OAK_LEAVES...)
+            #   dans la zone [x1, y1, z1, x2, y2, z2] du modele, "par-seconde" en moyenne.
+            # lumiere : des blocs de lumiere invisibles, aux points du modele donnes.
             # Apres un changement : redemarrer le serveur (jamais /reload).
             decors:
               marche:
                 hauteur-centre: 1.5
                 boite: [-15, -16, -11, 31, 12, 20]
+              etal_sauge:
+                hauteur-centre: 1.5
+                boite: [-14, -16, -4, 30, 16, 20]
+              etal_moutarde:
+                hauteur-centre: 1.5
+                boite: [-14, -16, -4, 30, 16, 20]
+              etal_sarcelle:
+                hauteur-centre: 1.5
+                boite: [-14, -16, -4, 30, 16, 20]
+              etal_terracotta:
+                hauteur-centre: 1.5
+                boite: [-14, -16, -4, 30, 16, 20]
+              caisse_pommes:
+                boite: [1, 0, 3, 15, 7, 13]
+              caisse_carottes:
+                boite: [1, 0, 3, 15, 7, 13]
+              caisse_poissons:
+                boite: [1, 0, 3, 15, 7, 13]
+              caisse_pain:
+                boite: [1, 0, 3, 15, 7, 13]
+              caisse_viande:
+                boite: [1, 0, 3, 15, 7, 13]
+              caisse_emeraudes:
+                boite: [1, 0, 3, 15, 7, 13]
+              sacs:
+                boite: [1, 0, 1, 15, 12, 15]
+              tonneau:
+                boite: [3, 0, 3, 13, 14, 13]
+              botte_paille:
+                boite: [1, 0, 3, 15, 9, 13]
+              portant:
+                boite: [0, 0, 3, 16, 18, 13]
+              mannequin:
+                boite: [4, 0, 4, 12, 21, 12]
+              panneau:
+                boite: [1, 0, 7, 3, 28, 9]
+                parties:
+                  - modele: panneau_potence
+                  - {modele: panneau_planche, animation: balance, axe: x, pivot: [8.8, 25, 8], amplitude: 8, periode: 3}
+              fanion:
+                boite: [5, 0, 5, 11, 30, 11]
+                parties:
+                  - modele: fanion_mat
+                  - {modele: fanion_drapeau, animation: balance, axe: y, pivot: [8, 25, 8], amplitude: 14, periode: 2.4}
+              lampadaire:
+                hauteur-centre: 1.5
+                boite: [4, -16, 4, 12, 30, 12]
+                lumiere: [[8, 24.5, 8]]
+              pot_fleurs:
+                boite: [4, 0, 4, 12, 7, 12]
+              buisson:
+                boite: [1, 0, 1, 15, 12, 15]
+              jardiniere:
+                boite: [-7, 0, 4, 23, 6, 12]
+              fleurs:
+                animation: balance
+                axe: x
+                pivot: [8, 0, 8]
+                amplitude: 3
+                periode: 3.5
+              touffe:
+                animation: balance
+                axe: z
+                pivot: [8, 0, 8]
+                amplitude: 4
+                periode: 3
+              lierre:
+                animation: balance
+                axe: x
+                pivot: [8, 16, 0.5]
+                amplitude: 3
+                periode: 4
+              arbre:
+                hauteur-centre: 1.5
+                boite: [5, -16, 5, 11, 14, 11]
+                parties:
+                  - modele: arbre_tronc
+                  - {modele: arbre_feuilles, animation: balance, axe: z, pivot: [8, 8, 8], amplitude: 1.5, periode: 5}
+                particules: {type: TINTED_LEAVES, couleur: [96, 160, 70], zone: [-6, 6, -6, 22, 24, 22], par-seconde: 1.5}
+              cerisier:
+                hauteur-centre: 1.5
+                boite: [5, -16, 5, 11, 14, 11]
+                parties:
+                  - modele: arbre_tronc
+                  - {modele: cerisier_feuilles, animation: balance, axe: z, pivot: [8, 8, 8], amplitude: 1.5, periode: 5}
+                particules: {type: CHERRY_LEAVES, zone: [-6, 6, -6, 22, 24, 22], par-seconde: 2}
             """;
 }
