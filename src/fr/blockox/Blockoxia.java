@@ -15,6 +15,7 @@ import fr.blockox.plots.PlotGenerator;
 import fr.blockox.plots.PlotsModule;
 import fr.blockox.quetes.QuetesModule;
 import fr.blockox.staff.DecoTool;
+import fr.blockox.staff.RubisKit;
 import fr.blockox.staff.UiTest;
 import fr.blockox.staff.DevCreatif;
 import fr.blockox.survie.StarterKit;
@@ -49,6 +50,7 @@ public final class Blockoxia extends JavaPlugin {
         new DevCreatif(this).enable();
         new DecoTool(this).enable();
         new UiTest(this).enable();
+        new RubisKit(this).enable();
         new HubPad(this).enable();
         new HubExplosions(this).enable();
         new HubNpcs(this, gems).enable();

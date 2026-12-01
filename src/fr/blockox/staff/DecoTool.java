@@ -52,7 +52,9 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
     public static final String PERMISSION = "blockoxia.dev.deco";
     private static final int STEP = 10;                     // ticks entre deux poses de l'animation
 
-    private record Part(String model, String anim, String axis, double[] pivot, double amplitude, double period) {
+    /** offset : le DECALAGE du morceau, en blocs (01/12 : un arbre de 6 blocs = 3 modeles de 2 blocs empiles). */
+    private record Part(String model, String anim, String axis, double[] pivot, double amplitude, double period,
+                        double[] offset) {
     }
 
     /** scale : la taille (1 = celle de Blockbench) ; boxes : les boites de barrieres ; portal : le monde ou envoie le
@@ -194,11 +196,13 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                 for (Map<?, ?> m : c.getMapList("parties")) {
                     parts.add(new Part(String.valueOf(m.get("modele")), m.get("animation") == null ? null
                             : String.valueOf(m.get("animation")), m.get("axe") == null ? "y" : String.valueOf(m.get("axe")),
-                            nums(m.get("pivot"), 3, new double[]{8, 8, 8}), num(m.get("amplitude"), 5), num(m.get("periode"), 3)));
+                            nums(m.get("pivot"), 3, new double[]{8, 8, 8}), num(m.get("amplitude"), 5), num(m.get("periode"), 3),
+                            nums(m.get("decalage"), 3, new double[]{0, 0, 0})));
                 }
             } else {
                 parts.add(new Part(name, c.getString("animation"), c.getString("axe", "y"),
-                        nums(c.getList("pivot"), 3, new double[]{8, 8, 8}), c.getDouble("amplitude", 5), c.getDouble("periode", 3)));
+                        nums(c.getList("pivot"), 3, new double[]{8, 8, 8}), c.getDouble("amplitude", 5), c.getDouble("periode", 3),
+                        new double[]{0, 0, 0}));
             }
             Particle particle = null;
             Color color = null;
@@ -369,10 +373,11 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                 e.setItemStack(item);
                 e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
                 e.setViewRange((float) Math.max(2.0, 1.5 * deco.scale()));
-                if (deco.scale() != 1.0) {
+                double[] off = part.offset();
+                if (deco.scale() != 1.0 || off[0] != 0 || off[1] != 0 || off[2] != 0) {
                     float s = (float) deco.scale();
-                    e.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(s, s, s),
-                            new Quaternionf()));
+                    e.setTransformation(new Transformation(new Vector3f((float) off[0], (float) off[1], (float) off[2]),
+                            new Quaternionf(), new Vector3f(s, s, s), new Quaternionf()));
                 }
                 if (deco.glowing()) {
                     e.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));   // eclaire a fond : effet neon
@@ -619,7 +624,8 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             Map.entry("arche_porte", "Porte en arche (3 × 3)"),
             // les panneaux des modes (01/12)
             Map.entry("panneau_faction", "Panneau FACTION"), Map.entry("panneau_prison", "Panneau PRISON"),
-            Map.entry("panneau_creatif", "Panneau CRÉATIF"), Map.entry("panneau_survival", "Panneau SURVIVAL"));
+            Map.entry("panneau_creatif", "Panneau CRÉATIF"), Map.entry("panneau_survival", "Panneau SURVIVAL"),
+            Map.entry("sapin", "Grand sapin (12 blocs)"), Map.entry("buisson_rond", "Buisson rond"));
 
     private static String label(String name) {
         String l = LABELS.get(name);
@@ -987,7 +993,8 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
         Vector3f pivot = new Vector3f((float) ((8 - part.pivot()[0]) / 16) * s, (float) ((part.pivot()[1] - 8) / 16) * s,
                 (float) ((8 - part.pivot()[2]) / 16) * s);
         Vector3f turned = q.transform(new Vector3f(pivot));
-        Vector3f translation = pivot.sub(turned).add(lift);
+        Vector3f translation = pivot.sub(turned).add(lift)
+                .add((float) part.offset()[0], (float) part.offset()[1], (float) part.offset()[2]);
         return new Transformation(translation, q, new Vector3f(s, s, s), new Quaternionf());
     }
 
@@ -1316,5 +1323,19 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                 boites: [[-16, 0, 5, -7, 32, 11], [23, 0, 5, 32, 32, 11], [-11, 17, 6.7, 27, 29, 9.3]]
               panneau_survival:
                 boites: [[-16, 0, 5, -7, 32, 11], [23, 0, 5, 32, 32, 11], [-11, 17, 6.7, 27, 29, 9.3]]
+              # les ARBRES (Blockoxia_Pack/modeles_deco/arbres.py) : un tronc et des cartes de feuillage transparentes ;
+              # le sapin = 4 morceaux de 2 blocs empiles (decalage : 2 blocs x l'echelle 1,5 = 3)
+              sapin:
+                echelle: 1.5
+                hauteur-centre: 0.75
+                boite: [6, 0, 6, 10, 32, 10]
+                parties:
+                  - {modele: sapin_1}
+                  - {modele: sapin_2, decalage: [0, 3, 0]}
+                  - {modele: sapin_3, decalage: [0, 6, 0]}
+                  - {modele: sapin_4, decalage: [0, 9, 0]}
+              buisson_rond:
+                echelle: 1.2
+                hauteur-centre: 0.6
             """;
 }
