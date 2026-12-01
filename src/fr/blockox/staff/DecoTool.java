@@ -101,8 +101,29 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
 
     /** Avant le 01/12, les barrieres etaient calculees en miroir (sans le demi-tour du jeu) : sur un decor non
      * symetrique (le marche, le panneau), le mur invisible tombait du mauvais cote. On les recalcule une fois. */
+    private final NamespacedKey lightKey = new NamespacedKey("blockoxia", "deco_lumiere");
+
+    /** La lumiere d'un decor : celle du bloc d'air ou on l'a pose (un decor qui a une lampe : au moins 12). */
+    private static org.bukkit.entity.Display.Brightness lightOf(Block feet, Deco deco) {
+        int block = feet.getLightFromBlocks();
+        if (!deco.lights().isEmpty()) {
+            block = Math.max(block, 12);
+        }
+        return new org.bukkit.entity.Display.Brightness(block, feet.getLightFromSky());
+    }
+
     private void recalibrate(ItemDisplay d) {
         PersistentDataContainer pdc = d.getPersistentDataContainer();
+        // les decors poses avant le 01/12 au soir prenaient la lumiere de l'interieur d'un bloc : noirs. Une fois.
+        Deco lit = decos.get(pdc.get(nameKey, PersistentDataType.STRING));
+        if (lit != null && !pdc.has(lightKey, PersistentDataType.INTEGER)) {
+            if (!lit.glowing()) {
+                Location l = d.getLocation();
+                d.setBrightness(lightOf(d.getWorld().getBlockAt(l.getBlockX(),
+                        (int) Math.floor(l.getY() - lit.centerHeight() + 1e-6), l.getBlockZ()), lit));
+            }
+            pdc.set(lightKey, PersistentDataType.INTEGER, 1);
+        }
         Integer part = pdc.get(partKey, PersistentDataType.INTEGER);
         Integer version = pdc.get(versionKey, PersistentDataType.INTEGER);
         if (part == null || part != 0 || (version != null && version >= BLOCKS_VERSION)) {
@@ -267,7 +288,22 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                 p.getInventory().addItem(wand(null));
                 p.sendMessage(msg("Voilà la baguette du builder !", NamedTextColor.GOLD));
                 p.sendMessage(msg("Clic droit dans le vide : choisir un décor · Clic droit sur un bloc : le poser", NamedTextColor.GRAY));
-                p.sendMessage(msg("Accroupi + clic droit : le tourner · Clic gauche : le retirer", NamedTextColor.GRAY));
+                p.sendMessage(msg("Accroupi + clic droit / gauche : le tourner d'un pas (15°) · Clic gauche : le retirer",
+                        NamedTextColor.GRAY));
+            }
+            case "pas" -> {
+                int step;
+                try {
+                    step = args.length >= 2 ? Integer.parseInt(args[1]) : 15;
+                } catch (NumberFormatException ex) {
+                    step = 0;
+                }
+                if (step < 1 || step > 180) {
+                    p.sendMessage(msg("Exemple : /deco pas 15  (ou 45, ou 90)", NamedTextColor.RED));
+                    return true;
+                }
+                turnStep.put(p.getUniqueId(), step);
+                p.sendMessage(msg("Accroupi + clic : le décor tourne de " + step + "° à chaque fois.", NamedTextColor.GREEN));
             }
             case "retirer" -> {
                 List<ItemDisplay> group = nearestGroup(p);
@@ -287,15 +323,8 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                     p.sendMessage(msg("Aucun décor à moins de 8 blocs.", NamedTextColor.RED));
                     return true;
                 }
-                for (ItemDisplay d : group) {
-                    clearBlocks(d);
-                    d.setRotation(d.getYaw() + 90, 0);
-                }
-                Deco deco = decos.get(group.get(0).getPersistentDataContainer().get(nameKey, PersistentDataType.STRING));
-                if (deco != null) {
-                    placeBlocks(group.get(0), deco);
-                }
-                p.sendMessage(msg("Décor tourné d'un quart de tour.", NamedTextColor.GREEN));
+                int angle = turn(group, args.length >= 2 ? parseOr(args[1], stepOf(p)) : stepOf(p));
+                p.sendMessage(msg("Décor tourné : " + angle + "°.", NamedTextColor.GREEN));
             }
             default -> {
                 Deco deco = decos.get(args[0].toLowerCase());
@@ -347,7 +376,13 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                 }
                 if (deco.glowing()) {
                     e.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));   // eclaire a fond : effet neon
+                } else {
+                    // un modele prend la lumiere du bloc ou se trouve son centre : dans une marche, un sol ou sous un
+                    // pont, ce bloc est plein, donc NOIR (Meox, 01/12). On lui donne la lumiere du bloc d'air ou on
+                    // l'a pose (le ciel s'assombrit toujours la nuit : c'est le jeu qui le calcule).
+                    e.setBrightness(lightOf(feet, deco));
                 }
+                e.getPersistentDataContainer().set(lightKey, PersistentDataType.INTEGER, 1);
                 e.setPersistent(true);
                 PersistentDataContainer pdc = e.getPersistentDataContainer();
                 pdc.set(nameKey, PersistentDataType.STRING, deco.name());
@@ -659,15 +694,38 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
         }
     }
 
+    /** Le pas de rotation de chaque joueur (Meox, 01/12 : "tourner de 15 en 15, ou de 45") : /deco pas 15|45|90. */
+    private final Map<UUID, Integer> turnStep = new java.util.HashMap<>();
+
+    private static int parseOr(String text, int fallback) {
+        try {
+            return Integer.parseInt(text);
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
+    private int stepOf(Player p) {
+        return turnStep.getOrDefault(p.getUniqueId(), 15);
+    }
+
     private void turn(List<ItemDisplay> group) {
+        turn(group, 90);
+    }
+
+    /** Tourne un decor de "degrees" (negatif : dans l'autre sens) ; ses barrieres suivent. Rend son nouvel angle. */
+    private int turn(List<ItemDisplay> group, int degrees) {
+        float yaw = 0;
         for (ItemDisplay d : group) {
             clearBlocks(d);
-            d.setRotation(d.getYaw() + 90, 0);
+            yaw = Math.round(d.getYaw() + degrees);
+            d.setRotation(yaw, 0);
         }
         Deco deco = decos.get(group.get(0).getPersistentDataContainer().get(nameKey, PersistentDataType.STRING));
         if (deco != null) {
             placeBlocks(group.get(0), deco);
         }
+        return Math.floorMod(Math.round(yaw), 360);
     }
 
     /** La palette : un coffre avec un decor par case, son vrai modele 3D en icone. En PAGES de 45 (01/12 : plus de 54
@@ -685,6 +743,10 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
     }
 
     private static final int PER_PAGE = 45, PREV_SLOT = 45, NEXT_SLOT = 53;
+
+    /** Les decors qui pendent sous un pont : on les pose en visant le dessous d'un bloc. */
+    private static final java.util.Set<String> HANGING = java.util.Set.of("arche_dessous", "pilier_pont", "pilier_pied",
+            "chaine_lanterne", "lianes_pont");
 
     private void openPalette(Player p) {
         openPalette(p, 0);
@@ -763,6 +825,18 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             }
             org.bukkit.event.block.Action a = e.getAction();
             boolean right = a == org.bukkit.event.block.Action.RIGHT_CLICK_AIR || a == org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK;
+            if (p.isSneaking()) {                     // accroupi : clic droit tourne d'un pas, clic gauche dans l'autre sens
+                List<ItemDisplay> group = targetGroup(p);
+                if (group.isEmpty()) {
+                    p.sendActionBar(msg("Vise un décor pour le tourner", NamedTextColor.RED));
+                } else {
+                    int step = stepOf(p);
+                    int angle = turn(group, right ? step : -step);
+                    p.sendActionBar(msg("Décor tourné : " + angle + "°  (pas de " + step + "° · /deco pas 15, 45 ou 90)",
+                            NamedTextColor.GREEN));
+                }
+                return;
+            }
             if (!right) {                                               // clic gauche : retirer le decor vise
                 List<ItemDisplay> group = targetGroup(p);
                 if (group.isEmpty()) {
@@ -770,16 +844,6 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                 } else {
                     remove(group);
                     p.sendActionBar(msg("Décor retiré", NamedTextColor.YELLOW));
-                }
-                return;
-            }
-            if (p.isSneaking()) {                                       // accroupi + clic droit : tourner
-                List<ItemDisplay> group = targetGroup(p);
-                if (group.isEmpty()) {
-                    p.sendActionBar(msg("Vise un décor pour le tourner", NamedTextColor.RED));
-                } else {
-                    turn(group);
-                    p.sendActionBar(msg("Décor tourné", NamedTextColor.GREEN));
                 }
                 return;
             }
@@ -791,6 +855,13 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             Deco deco = decos.get(name);
             if (deco == null) {
                 openPalette(p);
+                return;
+            }
+            // les decors qui PENDENT (sous un pont) se posent en cliquant le DESSOUS d'un bloc : poses sur le sol, ils
+            // s'enfoncaient dedans (Meox, 01/12 : "ca pose DANS LE SOL")
+            if (HANGING.contains(deco.name()) && e.getBlockFace() != org.bukkit.block.BlockFace.DOWN) {
+                p.sendActionBar(msg("Ce décor pend : vise le DESSOUS d'un bloc (sous un pont) pour le poser.",
+                        NamedTextColor.RED));
                 return;
             }
             Block feet = e.getClickedBlock().getRelative(e.getBlockFace());
@@ -965,7 +1036,7 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                     out.add(s);
                 }
             }
-            for (String s : List.of("outil", "tourner", "retirer")) {
+            for (String s : List.of("outil", "tourner", "retirer", "pas", "plan")) {
                 if (s.startsWith(args[0].toLowerCase())) {
                     out.add(s);
                 }
