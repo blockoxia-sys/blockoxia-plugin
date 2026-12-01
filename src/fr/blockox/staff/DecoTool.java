@@ -85,6 +85,45 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
         Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 40L, STEP);
         Bukkit.getPluginManager().registerEvents(new BuilderWand(), plugin);
         Bukkit.getPluginManager().registerEvents(new Portals(), plugin);
+        Bukkit.getPluginManager().registerEvents(new Recalibrate(), plugin);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            for (World w : Bukkit.getWorlds()) {
+                w.getEntitiesByClass(ItemDisplay.class).forEach(this::recalibrate);
+            }
+        }, 60L);
+    }
+
+    // ---------- les decors poses avant le 01/12 : barrieres recalculees une fois ----------
+
+    /** Version du calcul des barrieres : 2 = avec le demi-tour du jeu (voir toWorld). */
+    private static final int BLOCKS_VERSION = 2;
+    private final NamespacedKey versionKey = new NamespacedKey("blockoxia", "deco_version");
+
+    /** Avant le 01/12, les barrieres etaient calculees en miroir (sans le demi-tour du jeu) : sur un decor non
+     * symetrique (le marche, le panneau), le mur invisible tombait du mauvais cote. On les recalcule une fois. */
+    private void recalibrate(ItemDisplay d) {
+        PersistentDataContainer pdc = d.getPersistentDataContainer();
+        Integer part = pdc.get(partKey, PersistentDataType.INTEGER);
+        Integer version = pdc.get(versionKey, PersistentDataType.INTEGER);
+        if (part == null || part != 0 || (version != null && version >= BLOCKS_VERSION)) {
+            return;
+        }
+        Deco deco = decos.get(pdc.get(nameKey, PersistentDataType.STRING));
+        if (deco != null) {
+            clearBlocks(d);
+            placeBlocks(d, deco);
+        }
+    }
+
+    private final class Recalibrate implements org.bukkit.event.Listener {
+        @org.bukkit.event.EventHandler
+        public void onLoad(org.bukkit.event.world.EntitiesLoadEvent e) {
+            for (Entity entity : e.getEntities()) {
+                if (entity instanceof ItemDisplay d) {
+                    recalibrate(d);
+                }
+            }
+        }
     }
 
     // ---------- les reglages ----------
@@ -203,8 +242,15 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        // /deco plan <nom> [retirer] : un PLAN de decors (plans/<nom>.yml), pose ou retire d'un coup ; marche aussi
+        // depuis la console (les ponts du hub, 01/12)
+        if (args.length >= 2 && args[0].equalsIgnoreCase("plan") && sender.hasPermission(PERMISSION)) {
+            boolean remove = args.length >= 3 && args[2].equalsIgnoreCase("retirer");
+            sender.sendMessage(remove ? removePlan(args[1]) : runPlan(args[1]));
+            return true;
+        }
         if (!(sender instanceof Player p)) {
-            sender.sendMessage("Seul un joueur peut poser un decor.");
+            sender.sendMessage("Seul un joueur peut poser un decor (sauf /deco plan).");
             return true;
         }
         if (!p.hasPermission(PERMISSION)) {
@@ -270,11 +316,15 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
         Block feet = p.getLocation().getBlock();
         int bx = feet.getX() + (int) Math.round(-Math.sin(rad) * 3);
         int bz = feet.getZ() + (int) Math.round(Math.cos(rad) * 3);
-        placeAt(p, p.getWorld().getBlockAt(bx, feet.getY(), bz), yaw, deco);
+        placeAt(p, p.getWorld().getBlockAt(bx, feet.getY(), bz), yaw + 180, deco);   // le devant vers le joueur
     }
 
     /** Le decor pose sur le bloc "feet" (le bloc ou seraient ses pieds), tourne de yaw (le devant vers le joueur). */
     private void placeAt(Player p, Block feet, float yaw, Deco deco) {
+        placeAt(p, feet, yaw, deco, null);
+    }
+
+    private void placeAt(Player p, Block feet, float yaw, Deco deco, String plan) {
         Location at = new Location(feet.getWorld(), feet.getX() + 0.5, feet.getY() + deco.centerHeight(), feet.getZ() + 0.5,
                 yaw, 0);
         String group = UUID.randomUUID().toString();
@@ -286,7 +336,7 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             meta.setItemModel(new NamespacedKey("blockoxia", part.model()));
             item.setItemMeta(meta);
             int index = i;
-            ItemDisplay d = p.getWorld().spawn(at, ItemDisplay.class, e -> {
+            ItemDisplay d = feet.getWorld().spawn(at, ItemDisplay.class, e -> {   // p est null pour un plan
                 e.setItemStack(item);
                 e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
                 e.setViewRange((float) Math.max(2.0, 1.5 * deco.scale()));
@@ -303,21 +353,90 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                 pdc.set(nameKey, PersistentDataType.STRING, deco.name());
                 pdc.set(partKey, PersistentDataType.INTEGER, index);
                 pdc.set(groupKey, PersistentDataType.STRING, group);
+                if (plan != null) {
+                    pdc.set(planKey, PersistentDataType.STRING, plan);
+                }
             });
             if (first == null) {
                 first = d;
             }
         }
         placeBlocks(first, deco);
-        p.sendActionBar(msg("Décor « " + label(deco.name()) + " » posé", NamedTextColor.GREEN));
+        if (p != null) {
+            p.sendActionBar(msg("Décor « " + label(deco.name()) + " » posé", NamedTextColor.GREEN));
+        }
+    }
+
+    // ---------- les plans : une liste de decors poses d'un coup (et retires d'un coup) ----------
+
+    private final NamespacedKey planKey = new NamespacedKey("blockoxia", "deco_plan");
+
+    /** plans/<nom>.yml : monde, puis decors : [[decor, x, y, z, yaw], ...] (x y z : le bloc des pieds). */
+    private String runPlan(String name) {
+        File file = new File(plugin.getDataFolder(), "plans/" + name + ".yml");
+        if (!file.exists()) {
+            return "Plan introuvable : " + file.getPath();
+        }
+        YamlConfiguration yml = YamlConfiguration.loadConfiguration(file);
+        World w = Bukkit.getWorld(yml.getString("monde", "hub"));
+        if (w == null) {
+            return "Monde introuvable pour le plan " + name;
+        }
+        removePlan(name);                                       // reposer un plan remplace l'ancien, jamais en double
+        int ok = 0, unknown = 0;
+        for (Object o : yml.getList("decors", List.of())) {
+            if (!(o instanceof List<?> row) || row.size() < 5) {
+                continue;
+            }
+            Deco deco = decos.get(String.valueOf(row.get(0)));
+            if (deco == null) {
+                unknown++;
+                continue;
+            }
+            Block feet = w.getBlockAt((int) num(row.get(1), 0), (int) num(row.get(2), 0), (int) num(row.get(3), 0));
+            placeAt(null, feet, (float) num(row.get(4), 0), deco, name);
+            ok++;
+        }
+        return "Plan " + name + " : " + ok + " decors poses" + (unknown > 0 ? ", " + unknown + " decors inconnus" : "");
+    }
+
+    private String removePlan(String name) {
+        File file = new File(plugin.getDataFolder(), "plans/" + name + ".yml");
+        YamlConfiguration yml = YamlConfiguration.loadConfiguration(file);
+        World w = Bukkit.getWorld(yml.getString("monde", "hub"));
+        if (w == null) {
+            return "Monde introuvable pour le plan " + name;
+        }
+        // on charge chaque chunk du plan et ses entites (getEntities les charge aussi) pour retrouver ses decors
+        java.util.Set<Long> chunks = new java.util.HashSet<>();
+        for (Object o : yml.getList("decors", List.of())) {
+            if (o instanceof List<?> row && row.size() >= 5) {
+                chunks.add(((long) ((int) num(row.get(1), 0) >> 4) << 32) | (((int) num(row.get(3), 0) >> 4) & 0xFFFFFFFFL));
+            }
+        }
+        int n = 0;
+        for (long c : chunks) {
+            for (Entity e : w.getChunkAt((int) (c >> 32), (int) c).getEntities()) {
+                if (e instanceof ItemDisplay d
+                        && name.equals(d.getPersistentDataContainer().get(planKey, PersistentDataType.STRING))) {
+                    clearBlocks(d);
+                    d.remove();
+                    n++;
+                }
+            }
+        }
+        return "Plan " + name + " : " + n + " morceaux retires";
     }
 
     // ---------- du repere du modele (unites de Blockbench) au monde, et retour ----------
 
-    /** Un point du modele (unites de Blockbench) dans le monde : centre 8, 8, 8 sur l'entite, tourne et agrandi. */
+    /** Un point du modele (unites de Blockbench) dans le monde : centre 8, 8, 8 sur l'entite, tourne et agrandi.
+     * Le jeu fait faire un DEMI-TOUR a chaque item display avant son yaw (DisplayRenderer$ItemDisplayRenderer :
+     * rotate(YP, pi), lu dans le client 26.3) : x et z du modele sont donc en miroir. Consequence : le devant d'un
+     * decor (son nord) regarde dans la direction de son yaw. */
     private static Location toWorld(Location c, double mx, double my, double mz, double scale) {
         double rad = Math.toRadians(c.getYaw());
-        double x = (mx - 8) / 16 * scale, y = (my - 8) / 16 * scale, z = (mz - 8) / 16 * scale;
+        double x = (8 - mx) / 16 * scale, y = (my - 8) / 16 * scale, z = (8 - mz) / 16 * scale;
         return new Location(c.getWorld(), c.getX() + x * Math.cos(rad) - z * Math.sin(rad), c.getY() + y,
                 c.getZ() + x * Math.sin(rad) + z * Math.cos(rad));
     }
@@ -327,7 +446,7 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
         double rad = Math.toRadians(c.getYaw());
         double cos = Math.cos(rad), sin = Math.sin(rad);
         double x = wx - c.getX(), y = wy - c.getY(), z = wz - c.getZ();
-        return new double[]{(x * cos + z * sin) / scale * 16 + 8, y / scale * 16 + 8, (-x * sin + z * cos) / scale * 16 + 8};
+        return new double[]{8 - (x * cos + z * sin) / scale * 16, y / scale * 16 + 8, 8 - (-x * sin + z * cos) / scale * 16};
     }
 
     private static boolean inside(double[] m, double[] b) {
@@ -365,6 +484,7 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             }
         }
         d.getPersistentDataContainer().set(blocksKey, PersistentDataType.STRING, done.toString());
+        d.getPersistentDataContainer().set(versionKey, PersistentDataType.INTEGER, BLOCKS_VERSION);
     }
 
     private void clearBlocks(ItemDisplay d) {
@@ -444,7 +564,9 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             Map.entry("coffre_commun", "Coffre commun"), Map.entry("coffre_rare", "Coffre rare"),
             Map.entry("coffre_legendaire", "Coffre légendaire"), Map.entry("coffre_peu_commun", "Coffre peu commun"),
             Map.entry("coffre_epique", "Coffre épique"), Map.entry("coffre_mythique", "Coffre mythique"),
-            Map.entry("lucky_box", "Lucky box (néon)"), Map.entry("cle_commun", "Clé commune (tourne)"), Map.entry("cle_peu_commun", "Clé peu commune (tourne)"),
+            Map.entry("lucky_box", "Lucky box (néon)"), Map.entry("lucky_or", "Lucky box or"),
+            Map.entry("lucky_glace", "Lucky box glace"), Map.entry("lucky_nuit", "Lucky box nuit"),
+            Map.entry("lucky_cadeau", "Lucky box cadeau de Noël"), Map.entry("cle_commun", "Clé commune (tourne)"), Map.entry("cle_peu_commun", "Clé peu commune (tourne)"),
             Map.entry("cle_rare", "Clé rare (tourne)"), Map.entry("cle_epique", "Clé épique (tourne)"),
             Map.entry("cle_legendaire", "Clé légendaire (tourne)"), Map.entry("cle_mythique", "Clé mythique (tourne)"), Map.entry("portail_survie", "Portail Survie"),
             Map.entry("portail_creatif", "Portail Créatif"), Map.entry("portail_prison", "Portail Prison"));
@@ -630,7 +752,7 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             }
             Block feet = e.getClickedBlock().getRelative(e.getBlockFace());
             float yaw = Math.round(p.getLocation().getYaw() / 90f) * 90f;
-            placeAt(p, feet, yaw, deco);
+            placeAt(p, feet, yaw + 180, deco);   // le devant du decor (son yaw) vers le joueur
         }
 
         @org.bukkit.event.EventHandler
@@ -727,10 +849,11 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
         if ("flotte".equals(part.anim())) {
             lift.set(0, (float) (part.amplitude() / 16.0 * scale * Math.sin(phase)), 0);
         }
-        // tourner autour du pivot : translation = pivot - rotation(pivot) (le modele est centre sur 8, 8, 8, agrandi)
+        // tourner autour du pivot : translation = pivot - rotation(pivot) (le modele est centre sur 8, 8, 8, agrandi,
+        // et retourne par le jeu : x et z en miroir, voir toWorld)
         float s = (float) scale;
-        Vector3f pivot = new Vector3f((float) ((part.pivot()[0] - 8) / 16) * s, (float) ((part.pivot()[1] - 8) / 16) * s,
-                (float) ((part.pivot()[2] - 8) / 16) * s);
+        Vector3f pivot = new Vector3f((float) ((8 - part.pivot()[0]) / 16) * s, (float) ((part.pivot()[1] - 8) / 16) * s,
+                (float) ((8 - part.pivot()[2]) / 16) * s);
         Vector3f turned = q.transform(new Vector3f(pivot));
         Vector3f translation = pivot.sub(turned).add(lift);
         return new Transformation(translation, q, new Vector3f(s, s, s), new Quaternionf());
@@ -979,6 +1102,10 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                 lumineux: true
                 lumiere: [[8, 8, 8]]
                 particules: {type: END_ROD, zone: [2, 2, 2, 14, 14, 14], par-seconde: 1.5}
+              lucky_or: {hauteur-centre: 1.0, animation: tourne, axe: y, periode: 6, lumineux: true, lumiere: [[8, 8, 8]], particules: {type: END_ROD, zone: [2, 2, 2, 14, 14, 14], par-seconde: 1.5}}
+              lucky_glace: {hauteur-centre: 1.0, animation: tourne, axe: y, periode: 6, lumineux: true, lumiere: [[8, 8, 8]], particules: {type: END_ROD, zone: [2, 2, 2, 14, 14, 14], par-seconde: 1.5}}
+              lucky_nuit: {hauteur-centre: 1.0, animation: tourne, axe: y, periode: 6, lumineux: true, lumiere: [[8, 8, 8]], particules: {type: END_ROD, zone: [2, 2, 2, 14, 14, 14], par-seconde: 1.5}}
+              lucky_cadeau: {hauteur-centre: 1.0, animation: tourne, axe: y, periode: 6, lumineux: true, lumiere: [[8, 8, 8]], particules: {type: END_ROD, zone: [2, 2, 2, 14, 14, 14], par-seconde: 1.5}}
               # les cles : elles flottent et tournent (a poser au-dessus d'un coffre)
               cle_commun: {hauteur-centre: 1.0, animation: tourne, axe: y, periode: 4}
               cle_peu_commun: {hauteur-centre: 1.0, animation: tourne, axe: y, periode: 4}

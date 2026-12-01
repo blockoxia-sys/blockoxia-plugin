@@ -38,6 +38,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 public final class HubNpcs implements Listener {
     private static final String WORLD = "hub";
     private static final double FEET = 96.0; // le sol de la place est a y 95 (lu dans la sauvegarde du 01/12)
+    private static final double PODIUM_TOP = 3.0 / 16; // le dessus du podium (Blockoxia_Pack/modeles_deco/podiums.py)
     private static final int GOLD = 0xFFB320, GRAY = 0x9A9AA8, WHITE = 0xF2F2F6, GREEN = 0x6FE07A, CYAN = 0x6EF4FF,
             RED = 0xFF6B6B, VIOLET = 0xB9A6FF;
 
@@ -91,10 +92,27 @@ public final class HubNpcs implements Listener {
             }
         }
         for (Npc n : NPCS) {
-            // tournes vers le sud (yaw 0) : face aux joueurs qui arrivent par l'allee du centre
-            Location at = new Location(w, n.x() + 0.5, FEET, n.z() + 0.5, 0f, 0f);
+            // le PODIUM du PNJ (Meox, 01/12 : "des podiums adaptes pour mettre les PNJ dedans") : un modele du pack
+            // (podium_<id>, a la couleur du mode), pose sous ses pieds ; meme cle que les PNJ : retire au redemarrage
+            org.bukkit.inventory.ItemStack model = new ItemStack(Material.PAPER);
+            org.bukkit.inventory.meta.ItemMeta meta = model.getItemMeta();
+            meta.setItemModel(new NamespacedKey("blockoxia", "podium_" + n.id()));
+            model.setItemMeta(meta);
+            // yaw 180 : le devant du modele (sa banniere, au nord du modele) regarde vers le nord, derriere le PNJ
+            // (le jeu fait faire un demi-tour aux item displays, voir DecoTool.toWorld)
+            w.spawn(new Location(w, n.x() + 0.5, FEET + 0.5, n.z() + 0.5, 180f, 0f), org.bukkit.entity.ItemDisplay.class, d -> {
+                d.setItemStack(model);
+                d.setItemDisplayTransform(org.bukkit.entity.ItemDisplay.ItemDisplayTransform.NONE);
+                d.setPersistent(false);
+                d.setViewRange(2.0f);
+                d.getPersistentDataContainer().set(key, PersistentDataType.STRING, "podium");
+            });
+            // tournes vers le sud (yaw 0) : face aux joueurs qui arrivent par l'allee du centre ; les pieds sur le
+            // dessus du podium (3/16 de bloc), sans gravite (le podium est un modele : on ne tient pas dessus)
+            Location at = new Location(w, n.x() + 0.5, FEET + PODIUM_TOP, n.z() + 0.5, 0f, 0f);
             spawned.add(w.spawn(at, Mannequin.class, m -> {
                 m.setPersistent(false);
+                m.setGravity(false);
                 m.setInvulnerable(true);
                 m.setSilent(true);
                 m.setImmovable(true);
