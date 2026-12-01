@@ -12,6 +12,7 @@ import fr.blockox.hub.TabList;
 import fr.blockox.plots.PlotGenerator;
 import fr.blockox.plots.PlotsModule;
 import fr.blockox.quetes.QuetesModule;
+import fr.blockox.staff.DecoTool;
 import fr.blockox.staff.DevCreatif;
 import fr.blockox.survie.StarterKit;
 import org.bukkit.generator.ChunkGenerator;
@@ -42,6 +43,7 @@ public final class Blockoxia extends JavaPlugin {
         cosmetics.enable();
         new BoutiqueModule(this, gems, cosmetics).enable();
         new DevCreatif(this).enable();
+        new DecoTool(this).enable();
         new HubPad(this).enable();
         new HubNpcs(this, gems).enable();
         // module tout neuf (01/12) : s'il plante au demarrage, il ne doit pas eteindre le reste du plugin

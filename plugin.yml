@@ -36,7 +36,15 @@ commands:
     usage: /cosmetique <nom|retirer>
     permission: blockoxia.cosmetics.test
     aliases: [cosmetiques, cosm]
+  deco:
+    description: "Poser un decor 3D du pack dans la map (devs) : /deco <nom>, /deco tourner, /deco retirer"
+    usage: /deco <nom|tourner|retirer>
+    permission: blockoxia.dev.deco
+    aliases: [decor, decors]
 permissions:
+  blockoxia.dev.deco:
+    description: "Poser et retirer les decors 3D du hub (les devs)"
+    default: op
   blockoxia.dev.creatif:
     description: "Creatif automatique au hub et au Creatif (les devs ; en Survie on reste en survie)"
     default: op
