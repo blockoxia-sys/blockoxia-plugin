@@ -27,6 +27,29 @@ Si l'émeraude de la Prison est rouge aussi, les joueurs (souvent des enfants) v
 « j'achète des émeraudes sur le site pour avoir des enchantements ». C'est exactement ce que Mojang interdit.
 Proposition : donner une autre icône aux gemmes (par exemple une gemme violette, leur couleur dans le texte).
 
+## Le sac à dos (pour l'Excel de Mathéo)
+
+**Interdit : le vendre en vrai argent** (euros ou gemmes), même à 1 €. Un sac plus grand = on mine plus longtemps
+avant d'aller vendre = on gagne plus vite. Ça rend plus fort, donc Mojang l'interdit (et peut bloquer le serveur).
+
+Le système proposé :
+
+- **Le sac s'achète en émeraudes** (gagnées en minant), par niveaux. Le niveau 1 coûte presque rien : tout le monde
+  l'achète dans sa première heure. Les niveaux suivants coûtent de plus en plus cher : ça retire des émeraudes du jeu.
+- **Le moment clé** : « Sac plein ! » avec un son et un petit effet. Le joueur a envie du niveau suivant.
+- **Ce qui se paie en vrai argent, c'est son LOOK** : des sacs à dos en 3D sur le dos (modélisés comme le chapeau et
+  la couronne), à 1 à 3 € en gemmes. Comme les sacs à dos de Fortnite : du pur cosmétique, et ça se vend très bien.
+- Dans l'Excel : le prix de chaque niveau en **minutes de minage** (gain réel par minute × minutes), pas au hasard.
+
+Option B : le sac se débloque en montant de rang (au lieu d'être acheté en émeraudes). Les looks restent payants.
+
+## Les « skip » de temps (idée de Meox, comme Clash of Clans)
+
+L'achat réflexe à petit prix (« oh, que 4 émeraudes, j'achète ») : oui, mais **payé en émeraudes gagnées en jeu**,
+jamais en gemmes ni en euros (sur Minecraft, vendre de la progression est interdit, contrairement à Roblox).
+Exemple : « Ta mine se recharge dans 3:00. Recharger maintenant : 4 émeraudes. »
+Le même réflexe en vrai argent marche sur les cosmétiques pas chers (petits packs de gemmes).
+
 ## À décider à deux
 
 1. L'émeraude : un **vrai objet** dans l'inventaire (comme dans la proposition Survie) ou un **compteur** ?
