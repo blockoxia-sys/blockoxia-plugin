@@ -5,6 +5,7 @@ import fr.blockox.cosmetics.CosmeticsModule;
 import fr.blockox.gems.GemsModule;
 import fr.blockox.grades.GradesModule;
 import fr.blockox.hub.HubBoard;
+import fr.blockox.hub.HubExplosions;
 import fr.blockox.hub.HubNpcs;
 import fr.blockox.hub.HubPad;
 import fr.blockox.hub.ModesMenu;
@@ -47,6 +48,7 @@ public final class Blockoxia extends JavaPlugin {
         new DevCreatif(this).enable();
         new DecoTool(this).enable();
         new HubPad(this).enable();
+        new HubExplosions(this).enable();
         new HubNpcs(this, gems).enable();
         // modules tout neufs (01/12) : s'ils plantent au demarrage, ils ne doivent pas eteindre le reste du plugin
         try {
