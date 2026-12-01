@@ -17,7 +17,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  * Blockoxia_Pack/construire_pack.py) et envoyee dans le texte d'action : elle se voit dans TOUS les modes de jeu,
  * pile a la place de la barre d'XP. Verte en 3D, un reflet la balaie ; "LV.12" dans notre police pixel, blanc avec un
  * relief vert, au MILIEU de la barre coupee en deux (comme Paladium) : il ne touche ni les coeurs ni la nourriture.
- * 3 styles, les maquettes choisies par Meox : F (par defaut), E (le vide transparent), D (lime, plus fine) ; chacun
+ * 3 styles, les maquettes choisies par Meox : D (par defaut : lime, plus fine), F, E (le vide transparent) ; chacun
  * change le sien : /niveau barre F|E|D.
  * Un autre message d'action (une quete, un decor pose...) passe d'abord : pause(joueur, duree) laisse la place.
  * LES CODES SONT AUSSI DANS LE PACK (HUD_STYLES, HUD_GAPS, hud_bar_code...) : les changer des deux cotes. */
@@ -28,6 +28,7 @@ public final class NiveauHud {
     private static final int BAR_ADVANCE = 183;            // 182 pixels + 1 d'espace (police bitmap)
     private static final int LV_ADVANCE = 15, DIGIT_ADVANCE = 6;   // "LV." 14 px, un chiffre 5 px (+ 1 d'espace)
     public static final String STYLES = "FED";            // l'ordre des codes du pack
+    private static final int DEFAULT_STYLE = 2;           // D, le style choisi par Meox (01/12)
     private static final Map<UUID, Long> PAUSED = new ConcurrentHashMap<>();
     private static final Map<UUID, Integer> STYLE = new ConcurrentHashMap<>();
 
@@ -74,7 +75,7 @@ public final class NiveauHud {
                 PAUSED.remove(p.getUniqueId());
             }
             long[] l = niveaux.progress(p.getUniqueId());
-            int style = STYLE.getOrDefault(p.getUniqueId(), 0);
+            int style = STYLE.getOrDefault(p.getUniqueId(), DEFAULT_STYLE);
             p.sendActionBar(bar((int) l[0], (double) l[1] / Math.max(1, l[2]), tick, style));
         }
     }
