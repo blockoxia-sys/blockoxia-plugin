@@ -45,6 +45,10 @@ commands:
     usage: /deco <nom|tourner|retirer>
     permission: blockoxia.dev.deco
     aliases: [decor, decors]
+  uitest:
+    description: "Montrer ou l'on peut poser des cadres d'UI a l'ecran (test, devs)"
+    usage: /uitest
+    permission: blockoxia.dev.deco
 permissions:
   blockoxia.dev.deco:
     description: "Poser et retirer les decors 3D du hub (les devs)"

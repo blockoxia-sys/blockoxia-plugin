@@ -15,6 +15,7 @@ import fr.blockox.plots.PlotGenerator;
 import fr.blockox.plots.PlotsModule;
 import fr.blockox.quetes.QuetesModule;
 import fr.blockox.staff.DecoTool;
+import fr.blockox.staff.UiTest;
 import fr.blockox.staff.DevCreatif;
 import fr.blockox.survie.StarterKit;
 import org.bukkit.generator.ChunkGenerator;
@@ -47,6 +48,7 @@ public final class Blockoxia extends JavaPlugin {
         new BoutiqueModule(this, gems, cosmetics).enable();
         new DevCreatif(this).enable();
         new DecoTool(this).enable();
+        new UiTest(this).enable();
         new HubPad(this).enable();
         new HubExplosions(this).enable();
         new HubNpcs(this, gems).enable();
