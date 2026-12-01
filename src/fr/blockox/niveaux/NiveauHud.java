@@ -26,6 +26,7 @@ public final class NiveauHud {
     private static final int BAR_ADVANCE = 183;            // 182 pixels + 1 d'espace (police bitmap)
     private static final int LVL_ADVANCE = 20, DIGIT_ADVANCE = 7, GAP = 3;   // "LVL" 19 px, chiffres 6 px (+ 1)
     private static final int LVL_FIRST = 0xE500, DIGIT_FIRST = 0xE510;         // le texte Montserrat du pack
+    private static final int LVL_LOW = 0xE520, DIGIT_LOW = 0xE530;             // le meme, juste sur la barre
     private static final Map<UUID, Long> PAUSED = new ConcurrentHashMap<>();
 
     private final JavaPlugin plugin;
@@ -61,7 +62,11 @@ public final class NiveauHud {
                 PAUSED.remove(p.getUniqueId());
             }
             long[] l = niveaux.progress(p.getUniqueId());
-            p.sendActionBar(bar((int) l[0], (double) l[1] / Math.max(1, l[2]), tick));
+            // en creatif (ni coeurs ni nourriture), "LVL" se pose juste sur la barre (Meox, 01/12 : "faut mettre ici") ;
+            // sinon au-dessus des coeurs, pour ne jamais les cacher
+            org.bukkit.GameMode mode = p.getGameMode();
+            boolean low = mode == org.bukkit.GameMode.CREATIVE || mode == org.bukkit.GameMode.SPECTATOR;
+            p.sendActionBar(bar((int) l[0], (double) l[1] / Math.max(1, l[2]), tick, low));
         }
     }
 
@@ -79,7 +84,8 @@ public final class NiveauHud {
         return sb.toString();
     }
 
-    static Component bar(int level, double progress, int tick) {
+    static Component bar(int level, double progress, int tick, boolean low) {
+        int lvlFirst = low ? LVL_LOW : LVL_FIRST, digitFirst = low ? DIGIT_LOW : DIGIT_FIRST;
         int fill = (int) Math.max(0, Math.min(LEVELS - 1, Math.floor(progress * (LEVELS - 1))));
         int cycle = tick % 16;                                   // 8 images de reflet, puis une pause
         int frame = cycle < FRAMES ? cycle : 0;
@@ -94,9 +100,9 @@ public final class NiveauHud {
         // "LVL" en Montserrat : 8 images d'un degrade or -> rouge qui ondule ; les chiffres dessines par le pack
         StringBuilder digits = new StringBuilder();
         for (char c : number.toCharArray()) {
-            digits.append((char) (DIGIT_FIRST + (c - '0')));
+            digits.append((char) (digitFirst + (c - '0')));
         }
-        out.append(Component.text(String.valueOf((char) (LVL_FIRST + (tick / 2) % FRAMES))).font(TEXT_FONT)
+        out.append(Component.text(String.valueOf((char) (lvlFirst + (tick / 2) % FRAMES))).font(TEXT_FONT)
                 .color(NamedTextColor.WHITE).shadowColor(ShadowColor.none()));
         out.append(Component.text(space(GAP)).font(BAR_FONT));
         out.append(Component.text(digits.toString()).font(TEXT_FONT).color(NamedTextColor.WHITE).shadowColor(ShadowColor.none()));
