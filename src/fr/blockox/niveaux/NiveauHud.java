@@ -27,9 +27,9 @@ public final class NiveauHud {
     // COMME PALADIUM (Meox, 01/12) : "LVL 12" au milieu de la barre, coupee en deux ; une barre par nombre de chiffres
     private static final int[] BAR_FIRST = {0xE400, 0xE800, 0xEC00};
     private static final int BAR_ADVANCE = 183;            // 182 pixels + 1 d'espace (police bitmap)
-    // "LV.12" en police pixel (Silkscreen Bold), comme Paladium : "LV." 18 px et chaque chiffre 7 px, contour compris
-    // (+ 1 d'espace) ; chaque morceau recule de 2 pixels : les contours se superposent, c'est compact
-    private static final int LVL_ADVANCE = 19, DIGIT_ADVANCE = 8, TIGHT = 2;
+    // "LV.12" en police pixel (Silkscreen Bold), comme Paladium, SANS contour (Meox, 01/12) : "LV." 16 px et chaque
+    // chiffre 5 px (+ 1 d'espace : les lettres restent separees d'1 pixel, c'est compact)
+    private static final int LVL_ADVANCE = 17, DIGIT_ADVANCE = 6, TIGHT = 0;
     private static final int LVL_FIRST = 0xE500, DIGIT_FIRST = 0xE510;         // le texte Montserrat du pack
     private static final Map<UUID, Long> PAUSED = new ConcurrentHashMap<>();
 
