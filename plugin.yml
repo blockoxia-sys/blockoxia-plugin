@@ -23,6 +23,10 @@ commands:
     description: "La recompense du jour (plus grosse si tu reviens plusieurs jours de suite)"
     usage: /recompense
     aliases: [recompenses, daily, quotidien]
+  quetes:
+    description: "Tes quetes du jour (finis-les toutes pour faire monter ta serie)"
+    usage: /quetes
+    aliases: [quete, quests, missions]
   magasin:
     description: "Le magasin en jeu : acheter et porter des cosmetiques"
     usage: /magasin

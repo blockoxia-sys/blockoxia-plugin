@@ -11,6 +11,7 @@ import fr.blockox.hub.ModesMenu;
 import fr.blockox.hub.TabList;
 import fr.blockox.plots.PlotGenerator;
 import fr.blockox.plots.PlotsModule;
+import fr.blockox.quetes.QuetesModule;
 import fr.blockox.staff.DevCreatif;
 import fr.blockox.survie.StarterKit;
 import org.bukkit.generator.ChunkGenerator;
@@ -20,6 +21,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 public final class Blockoxia extends JavaPlugin {
     private PlotsModule plots;
     private GradesModule grades;
+    private QuetesModule quetes;
 
     @Override
     public void onEnable() {
@@ -42,12 +44,23 @@ public final class Blockoxia extends JavaPlugin {
         new DevCreatif(this).enable();
         new HubPad(this).enable();
         new HubNpcs(this, gems).enable();
+        // module tout neuf (01/12) : s'il plante au demarrage, il ne doit pas eteindre le reste du plugin
+        try {
+            quetes = new QuetesModule(this, gems);
+            quetes.enable();
+        } catch (RuntimeException e) {
+            quetes = null;
+            getLogger().severe("Quetes du jour : le module n'a pas demarre : " + e);
+        }
     }
 
     @Override
     public void onDisable() {
         if (plots != null) {
             plots.disable();
+        }
+        if (quetes != null) {
+            quetes.disable();
         }
     }
 
