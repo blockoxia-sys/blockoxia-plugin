@@ -31,12 +31,13 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /** Les PNJ du spawn (Meox, 30/11 : "des PNJ qui proposent des choses") : des MANNEQUINS (entite de la 26.x, un vrai
- * modele de joueur, sans plugin en plus) poses sur les socles de la nef (hubtools/design2.py : NPC_SPOTS). Ils suivent
- * du regard le joueur le plus proche. Clic (droit ou gauche) : Survie, Creatif, Prison (bientot), Boutique.
+ * modele de joueur, sans plugin en plus) poses sur la PLACE RONDE de l'ile nord, devant le temple (Meox, 01/12 : ses 4
+ * ronds rouges sur la capture) : on les voit en arrivant par l'allee du centre, au lieu de les chercher dans la nef.
+ * Ils suivent du regard le joueur le plus proche. Clic (droit ou gauche) : Survie, Creatif, Prison (bientot), Boutique.
  * Non sauvegardes (setPersistent false) : recrees a chaque demarrage, jamais en double ; leurs chunks restent charges. */
 public final class HubNpcs implements Listener {
     private static final String WORLD = "hub";
-    private static final double FEET = 105.0;
+    private static final double FEET = 96.0; // le sol de la place est a y 95 (lu dans la sauvegarde du 01/12)
     private static final int GOLD = 0xFFB320, GRAY = 0x9A9AA8, WHITE = 0xF2F2F6, GREEN = 0x6FE07A, CYAN = 0x6EF4FF,
             RED = 0xFF6B6B, VIOLET = 0xB9A6FF;
 
@@ -44,13 +45,13 @@ public final class HubNpcs implements Listener {
     }
 
     private static final List<Npc> NPCS = List.of(
-            new Npc("survie", -7, -186, "SURVIE", GREEN, "Clic : partir en Survie", Material.DIAMOND_PICKAXE,
+            new Npc("survie", -17, -129, "SURVIE", GREEN, "Clic : partir en Survie", Material.DIAMOND_PICKAXE,
                     UUID.fromString("5e0b5f7c-1c3a-4c5e-9a10-0000000000a1")),
-            new Npc("creatif", 7, -186, "CRÉATIF", CYAN, "Clic : ta parcelle", Material.GRASS_BLOCK,
+            new Npc("creatif", -12, -124, "CRÉATIF", CYAN, "Clic : ta parcelle", Material.GRASS_BLOCK,
                     UUID.fromString("5e0b5f7c-1c3a-4c5e-9a10-0000000000b6")),
-            new Npc("prison", -7, -190, "PRISON", RED, "Bientôt !", Material.IRON_BARS,
+            new Npc("prison", 4, -122, "PRISON", RED, "Bientôt !", Material.IRON_BARS,
                     UUID.fromString("5e0b5f7c-1c3a-4c5e-9a10-0000000000c3")),
-            new Npc("boutique", 7, -190, "BOUTIQUE", GOLD, "Clic : gemmes et grades", Material.EMERALD,
+            new Npc("boutique", 14, -125, "BOUTIQUE", GOLD, "Clic : gemmes et grades", Material.EMERALD,
                     UUID.fromString("5e0b5f7c-1c3a-4c5e-9a10-0000000000d8")));
 
     private final JavaPlugin plugin;
@@ -90,7 +91,8 @@ public final class HubNpcs implements Listener {
             }
         }
         for (Npc n : NPCS) {
-            Location at = new Location(w, n.x() + 0.5, FEET, n.z() + 0.5, n.x() < 0 ? -90f : 90f, 0f);
+            // tournes vers le sud (yaw 0) : face aux joueurs qui arrivent par l'allee du centre
+            Location at = new Location(w, n.x() + 0.5, FEET, n.z() + 0.5, 0f, 0f);
             spawned.add(w.spawn(at, Mannequin.class, m -> {
                 m.setPersistent(false);
                 m.setInvulnerable(true);
