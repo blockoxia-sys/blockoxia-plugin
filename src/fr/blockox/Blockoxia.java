@@ -15,6 +15,7 @@ import fr.blockox.plots.PlotGenerator;
 import fr.blockox.plots.PlotsModule;
 import fr.blockox.quetes.QuetesModule;
 import fr.blockox.staff.DecoTool;
+import fr.blockox.staff.PerfFile;
 import fr.blockox.staff.RubisKit;
 import fr.blockox.staff.UiTest;
 import fr.blockox.staff.DevCreatif;
@@ -51,6 +52,7 @@ public final class Blockoxia extends JavaPlugin {
         new DecoTool(this).enable();
         new UiTest(this).enable();
         new RubisKit(this).enable();
+        new PerfFile(this).enable();      // TPS / MSPT pour la Console (perf.json)
         new HubPad(this).enable();
         new HubExplosions(this).enable();
         new HubNpcs(this, gems).enable();
