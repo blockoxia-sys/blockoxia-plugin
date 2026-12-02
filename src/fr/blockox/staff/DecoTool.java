@@ -607,6 +607,7 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             Map.entry("guirlande", "Guirlande de fanions"), Map.entry("guirlande_large", "Guirlande (grande)"),
             Map.entry("rambarde_corde", "Rambarde en corde"), Map.entry("cristal_rouge", "Cristal d'émeraude rouge"),
             Map.entry("grand_pilier", "Grand pilier (arche, 22 blocs)"),
+            Map.entry("lierre_mur", "Lierre de mur"), Map.entry("lierre_pendant", "Lierre qui pend (sous un rebord)"), Map.entry("lierre_bloc", "Lierre autour d'un bloc"), Map.entry("buisson_azalee", "Buisson d'azalée fleuri"), Map.entry("buisson_automne", "Buisson d'automne"), Map.entry("buisson_cerisier", "Buisson de cerisier"), Map.entry("fougere", "Fougère"), Map.entry("touffe_fleurs", "Touffe de fleurs"), Map.entry("herbes_hautes", "Herbes hautes"), Map.entry("mousse_sol", "Tapis de mousse"), Map.entry("lianes_baies", "Lianes à baies (pendent)"), Map.entry("plante_pot", "Plante en pot"),
             Map.entry("coffre_commun", "Coffre commun"), Map.entry("coffre_rare", "Coffre rare"),
             Map.entry("coffre_legendaire", "Coffre légendaire"), Map.entry("coffre_peu_commun", "Coffre peu commun"),
             Map.entry("coffre_epique", "Coffre épique"), Map.entry("coffre_mythique", "Coffre mythique"),
@@ -1240,6 +1241,56 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                   - {modele: grand_pilier_feuilles_1, decalage: [-3, 21, 0], animation: balance, axe: z, pivot: [-40.0, 9.0, 8.0], amplitude: 1.5, periode: 5}
                   - {modele: grand_pilier_lianes_0, decalage: [-3, 18, 0], animation: balance, axe: z, pivot: [6.8, 37.0, 8.0], amplitude: 2.5, periode: 3.5}
                   - {modele: grand_pilier_lianes_1, decalage: [-3, 21, 0], animation: balance, axe: z, pivot: [6.8, -11.0, 8.0], amplitude: 2.5, periode: 3.5}
+              # les VEGETAUX (02/12) : Blockoxia_Pack/modeles_deco/vegetaux.py (en petits cubes, peints)
+              lierre_mur:
+                hauteur-centre: 0.5
+              lierre_pendant:
+                hauteur-centre: -0.5
+                animation: balance
+                axe: x
+                pivot: [8, 32, 8]
+                amplitude: 2.5
+                periode: 4
+              lierre_bloc:
+                hauteur-centre: 0.5
+              buisson_azalee:
+                hauteur-centre: 0.5
+                boite: [0, 0, 0, 16, 12, 16]
+              buisson_automne:
+                hauteur-centre: 0.5
+                boite: [0, 0, 0, 16, 12, 16]
+              buisson_cerisier:
+                hauteur-centre: 0.5
+                particules: {type: CHERRY_LEAVES, zone: [-4, 6, -4, 20, 16, 20], par-seconde: 0.8}
+              fougere:
+                hauteur-centre: 0.5
+                animation: balance
+                axe: z
+                pivot: [8, 0, 8]
+                amplitude: 2
+                periode: 5
+              touffe_fleurs:
+                hauteur-centre: 0.5
+              herbes_hautes:
+                hauteur-centre: 0.5
+                animation: balance
+                axe: x
+                pivot: [8, 0, 8]
+                amplitude: 3
+                periode: 3.5
+              mousse_sol:
+                hauteur-centre: 0.5
+              lianes_baies:
+                hauteur-centre: -0.5
+                animation: balance
+                axe: x
+                pivot: [8, 32, 8]
+                amplitude: 3
+                periode: 3.5
+                lumiere: [[8, 4, 8]]
+              plante_pot:
+                hauteur-centre: 0.5
+                boite: [2, 0, 2, 14, 16, 14]
               cristal_rouge:
                 boite: [3, 0, 3, 13, 16, 13]
                 lumiere: [[8, 8, 8]]
