@@ -39,9 +39,14 @@ public final class PnjTenue {
 
     /** Pose le sac a dos dans le dos du mannequin (meme cle que le PNJ : retire avec lui au redemarrage). */
     public static ItemDisplay backpack(Mannequin m, NamespacedKey tag, String value) {
+        return backpack(m, tag, value, "sac_a_dos");
+    }
+
+    /** Pose un sac du pack (n'importe lequel : sac_a_dos, sac_prison_1..10...) dans le dos du mannequin. */
+    public static ItemDisplay backpack(Mannequin m, NamespacedKey tag, String value, String model) {
         ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta meta = item.getItemMeta();
-        meta.setItemModel(new NamespacedKey("blockoxia", "sac_a_dos"));
+        meta.setItemModel(new NamespacedKey("blockoxia", model));
         item.setItemMeta(meta);
         return m.getWorld().spawn(place(m), ItemDisplay.class, d -> {
             d.setItemStack(item);

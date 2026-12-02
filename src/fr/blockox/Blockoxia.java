@@ -53,6 +53,7 @@ public final class Blockoxia extends JavaPlugin {
         new BoutiqueModule(this, gems, cosmetics).enable();
         new DevCreatif(this).enable();
         new DecoTool(this).enable();
+        new fr.blockox.staff.VitrineSacs(this).enable();   // les 10 sacs de la Prison sur des PNJ (02/12)
         new UiTest(this).enable();
         new RubisKit(this).enable();
         new PerfFile(this).enable();      // TPS / MSPT pour la Console (perf.json)

@@ -40,6 +40,10 @@ commands:
     usage: /cosmetique <nom|retirer>
     permission: blockoxia.cosmetics.test
     aliases: [cosmetiques, cosm]
+  vitrine:
+    description: "Voir les 10 sacs de la Prison portes par des PNJ (devs) : /vitrine sacs, /vitrine retirer"
+    usage: /vitrine <sacs|retirer>
+    permission: blockoxia.dev.deco
   deco:
     description: "Poser un decor 3D du pack dans la map (devs) : /deco <nom>, /deco tourner, /deco retirer"
     usage: /deco <nom|tourner|retirer>
