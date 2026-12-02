@@ -39,8 +39,12 @@ import org.bukkit.plugin.java.JavaPlugin;
  * Non sauvegardes (setPersistent false) : recrees a chaque demarrage, jamais en double ; leurs chunks restent charges. */
 public final class HubNpcs implements Listener {
     private static final String WORLD = "hub";
-    private static final double FEET = 96.0; // le sol de la place est a y 95 (lu dans la sauvegarde du 01/12)
-    private static final double PODIUM_TOP = 3.0 / 16; // le dessus du podium (Blockoxia_Pack/modeles_deco/podiums.py)
+    // (Meox, 02/12 au soir) : les PNJ sont debout sur les SOCLES EN BLOCS qu'il a construits pres de l'escalier (une laine
+    // de couleur au centre, posee sur le sol de la place) : les pieds sur la laine (y 97), plus de podium 3D (il
+    // ferait double emploi avec ses socles)
+    private static final double FEET = 97.0;
+    private static final double PODIUM_TOP = 0;
+    private static final boolean PODIUMS = false;
     private static final int GOLD = 0xFFB320, GRAY = 0x9A9AA8, WHITE = 0xF2F2F6, GREEN = 0x6FE07A, CYAN = 0x6EF4FF,
             RED = 0xFF6B6B, VIOLET = 0xB9A6FF, ORANGE = 0xFF9A3C;
     // le centre de la place ronde (son bord d'or va de x -34 a 34 et de z -173 a -111) : les PNJ le regardent
@@ -52,16 +56,17 @@ public final class HubNpcs implements Listener {
     }
 
     private static final List<Npc> NPCS = List.of(
-            new Npc("survie", -17, -129, "SURVIE", GREEN, "Clic : partir en Survie", Material.DIAMOND_PICKAXE,
+            new Npc("survie", -21, -127, "SURVIE", GREEN, "Clic : partir en Survie", Material.DIAMOND_PICKAXE,
                     UUID.fromString("5e0b5f7c-1c3a-4c5e-9a10-0000000000a1"), "jardiniere", "Mila la Jardinière"),
-            new Npc("creatif", -12, -124, "CRÉATIF", CYAN, "Clic : ta parcelle", Material.GRASS_BLOCK,
+            new Npc("creatif", -12, -121, "CRÉATIF", CYAN, "Clic : ta parcelle", Material.GRASS_BLOCK,
                     UUID.fromString("5e0b5f7c-1c3a-4c5e-9a10-0000000000b6"), "architecte", "Iris l'Architecte"),
-            new Npc("prison", 3, -122, "PRISON", RED, "Bientôt !", Material.IRON_PICKAXE,
+            new Npc("prison", 12, -121, "PRISON", RED, "Bientôt !", Material.IRON_PICKAXE,
                     UUID.fromString("5e0b5f7c-1c3a-4c5e-9a10-0000000000c3"), "mineur", "Gaston le Mineur"),
-            new Npc("faction", 9, -123, "FACTION", ORANGE, "Bientôt !", Material.IRON_SWORD,
-                    UUID.fromString("5e0b5f7c-1c3a-4c5e-9a10-0000000000e4"), "chevalier", "Sire Arthus"),
-            new Npc("boutique", 15, -126, "BOUTIQUE", GOLD, "Clic : gemmes et grades", Material.EMERALD,
-                    UUID.fromString("5e0b5f7c-1c3a-4c5e-9a10-0000000000d8"), "marchande", "Rubis la Marchande"));
+            new Npc("faction", 21, -127, "FACTION", ORANGE, "Bientôt !", Material.IRON_SWORD,
+                    UUID.fromString("5e0b5f7c-1c3a-4c5e-9a10-0000000000e4"), "chevalier", "Sire Arthus"));
+    // (Meox, 02/12 au soir) : Rubis la Marchande (BOUTIQUE) est mise de cote : un vrai marche se prepare. Pour la remettre :
+    // new Npc("boutique", x, z, "BOUTIQUE", GOLD, "Clic : gemmes et grades", Material.EMERALD,
+    //         UUID.fromString("5e0b5f7c-1c3a-4c5e-9a10-0000000000d8"), "marchande", "Rubis la Marchande")
 
     private final JavaPlugin plugin;
     private final GemsModule gems;
@@ -109,13 +114,14 @@ public final class HubNpcs implements Listener {
         for (Npc n : NPCS) {
             // le PODIUM du PNJ (Meox, 01/12 : "des podiums adaptes pour mettre les PNJ dedans") : un modele du pack
             // (podium_<id>, a la couleur du mode), pose sous ses pieds ; meme cle que les PNJ : retire au redemarrage
+            float yaw = yawToCenter(n);
+            if (PODIUMS) {
             org.bukkit.inventory.ItemStack model = new ItemStack(Material.PAPER);
             org.bukkit.inventory.meta.ItemMeta meta = model.getItemMeta();
             meta.setItemModel(new NamespacedKey("blockoxia", "podium_" + n.id()));
             model.setItemMeta(meta);
             // la banniere du podium (au nord du modele) va DERRIERE le PNJ : un PNJ tourne vers le sud (yaw 0) veut
             // un podium a yaw 180 (le jeu fait faire un demi-tour aux item displays, voir DecoTool.toWorld)
-            float yaw = yawToCenter(n);
             w.spawn(new Location(w, n.x() + 0.5, FEET + 0.5, n.z() + 0.5, yaw + 180f, 0f), org.bukkit.entity.ItemDisplay.class, d -> {
                 d.setItemStack(model);
                 d.setItemDisplayTransform(org.bukkit.entity.ItemDisplay.ItemDisplayTransform.NONE);
@@ -123,6 +129,7 @@ public final class HubNpcs implements Listener {
                 d.setViewRange(2.0f);
                 d.getPersistentDataContainer().set(key, PersistentDataType.STRING, "podium");
             });
+            }
             // tournes vers le centre de la place ; les pieds sur le dessus du podium (3/16 de bloc), sans gravite
             // (le podium est un modele : on ne tient pas dessus)
             Location at = new Location(w, n.x() + 0.5, FEET + PODIUM_TOP, n.z() + 0.5, yaw, 0f);
