@@ -608,6 +608,7 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             Map.entry("rambarde_corde", "Rambarde en corde"), Map.entry("cristal_rouge", "Cristal d'émeraude rouge"),
             Map.entry("grand_pilier", "Grand pilier (arche, 22 blocs)"),
             Map.entry("lierre_mur", "Lierre de mur"), Map.entry("lierre_pendant", "Lierre qui pend (sous un rebord)"), Map.entry("lierre_bloc", "Lierre autour d'un bloc"), Map.entry("buisson_azalee", "Buisson d'azalée fleuri"), Map.entry("buisson_automne", "Buisson d'automne"), Map.entry("buisson_cerisier", "Buisson de cerisier"), Map.entry("fougere", "Fougère"), Map.entry("touffe_fleurs", "Touffe de fleurs"), Map.entry("herbes_hautes", "Herbes hautes"), Map.entry("mousse_sol", "Tapis de mousse"), Map.entry("lianes_baies", "Lianes à baies (pendent)"), Map.entry("plante_pot", "Plante en pot"),
+            Map.entry("reverbere_fer", "Réverbère en fer forgé"), Map.entry("lampadaire_bois", "Lampadaire rustique (bois)"), Map.entry("lampadaire_quartz", "Lampadaire de quartz"), Map.entry("lampadaire_cuivre", "Lampadaire de cuivre"), Map.entry("lanterne_jardin", "Lanterne de jardin (pierre)"),
             Map.entry("coffre_commun", "Coffre commun"), Map.entry("coffre_rare", "Coffre rare"),
             Map.entry("coffre_legendaire", "Coffre légendaire"), Map.entry("coffre_peu_commun", "Coffre peu commun"),
             Map.entry("coffre_epique", "Coffre épique"), Map.entry("coffre_mythique", "Coffre mythique"),
@@ -1291,6 +1292,27 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
               plante_pot:
                 hauteur-centre: 0.5
                 boite: [2, 0, 2, 14, 16, 14]
+              # les 5 lampadaires peints (Meox, 02/12) : la flamme brille la nuit
+              reverbere_fer:
+                hauteur-centre: 1.5
+                boite: [5, -16, 5, 11, 30, 11]
+                lumiere: [[18.4, 9, 8]]
+              lampadaire_bois:
+                hauteur-centre: 1.5
+                boite: [5, -16, 5, 11, 30, 11]
+                lumiere: [[-3.5, 13, 8], [19.5, 13, 8]]
+              lampadaire_quartz:
+                hauteur-centre: 1.5
+                boite: [5, -16, 5, 11, 30, 11]
+                lumiere: [[8, 24, 8]]
+              lampadaire_cuivre:
+                hauteur-centre: 1.5
+                boite: [5, -16, 5, 11, 30, 11]
+                lumiere: [[8, 24, 8]]
+              lanterne_jardin:
+                hauteur-centre: 1.5
+                boite: [5, -16, 5, 11, 30, 11]
+                lumiere: [[8, 11, 8]]
               cristal_rouge:
                 boite: [3, 0, 3, 13, 16, 13]
                 lumiere: [[8, 8, 8]]
