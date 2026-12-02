@@ -20,14 +20,16 @@ from PIL import Image, ImageDraw, ImageFont
 HERE = Path(__file__).parent
 R = HERE.parent / "hubrender"
 X0, Z0 = -260, -230
-PAS = 36 / 16                   # le pas entre deux maillons (blocs) : voir chaine_maillon.py
-DEMI = 24 / 16                  # la moitie de la longueur d'un maillon
+ECHELLE = 1.7                   # (Meox, 02/12 : "beaucoup plus grosses") : les maillons agrandis (x 1,7)
+PAS = 30 * ECHELLE / 16         # le pas entre deux maillons (blocs) : voir chaine_maillon.py
+DEMI = 24 * ECHELLE / 16        # la moitie de la longueur d'un maillon
 
-# les chaines : (nom, centre de l'ile x, z, angle en degres (0 = est, 90 = sud), recul sous l'ile, portee dehors)
+# les chaines : (nom, centre de l'ile x, z, angle en degres (0 = est, 90 = sud), portee dehors en blocs)
+# (Meox, 02/12 : "plus vers l'exterieur de l'ile") : accrochees sur le FLANC, pres du bord, et elles partent loin
 CHAINES = [
-    ("chaine_hub_1", -197, -74, 270, 9, 22),
-    ("chaine_hub_2", -197, -74, 300, 9, 24),
-    ("chaine_hub_3", -197, -74, 330, 9, 20),
+    ("chaine_hub_1", -197, -74, 268, 44),
+    ("chaine_hub_2", -197, -74, 302, 48),
+    ("chaine_hub_3", -197, -74, 336, 42),
 ]
 
 ids = np.load(R / "hub.npy")
@@ -38,6 +40,8 @@ air = np.isin(ids, [i for i, b in enumerate(base) if b in ("air", "light", "barr
 solid = ~air & ~cloud
 solid[:50] = False
 cnt = solid.sum(0)
+# la TERRE de l ile (pas les maisons) : pour accrocher les chaines dans la paroi naturelle
+nature = np.isin(ids, [i for i, b in enumerate(base) if b in ("grass_block", "dirt", "coarse_dirt", "rooted_dirt", "stone", "mossy_cobblestone", "cobblestone", "moss_block", "podzol", "andesite", "tuff", "gravel", "calcite", "diorite")])
 has = cnt >= 3
 bot = np.where(solid.any(0), np.argmax(solid, 0), -1)
 cl = cloud.copy()
@@ -93,14 +97,15 @@ def quat(M):
 F = np.diag([-1.0, 1.0, -1.0])    # le demi-tour que le jeu fait faire a chaque item display (voir DecoTool.toWorld)
 
 
-def chaine(name, cx, cz, ang, recul, portee):
+def chaine(name, cx, cz, ang, portee):
     a = math.radians(ang)
     d = np.array([math.cos(a), 0, math.sin(a)])
     r0 = rim(cx, cz, ang)
-    # l'accroche du haut : sous l'ile, "recul" blocs a l'interieur du bord, enfoncee d'un bloc dans le dessous
-    ax, az = cx + (r0 - recul) * d[0], cz + (r0 - recul) * d[2]
+    # l'accroche du haut : sur le FLANC de l'ile, a 1,5 bloc du bord, 5 blocs sous le dessus (enfoncee dans la paroi)
+    ax, az = cx + (r0 - 1.5) * d[0], cz + (r0 - 1.5) * d[2]
     zi, xi = col(ax, az)
-    A = np.array([math.floor(ax) + 0.5, bot[zi, xi] + 1.0, math.floor(az) + 0.5])
+    ys = np.nonzero(nature[:, zi, xi])[0]          # la terre de l ile, pas les maisons
+    A = np.array([math.floor(ax) + 0.5, float(ys.max() - 5), math.floor(az) + 0.5])
     # l'accroche du bas : "portee" blocs dehors, enfoncee d'un bloc et demi dans les nuages
     bx, bz = cx + (r0 + portee) * d[0], cz + (r0 + portee) * d[2]
     zi, xi = col(bx, bz)
@@ -114,7 +119,7 @@ def chaine(name, cx, cz, ang, recul, portee):
         bx, bz, cy = bx + best[1], bz + best[2], ctop[zi + best[2], xi + best[1]]
     B = np.array([math.floor(bx) + 0.5, cy + 1 - 1.5, math.floor(bz) + 0.5])
     chord = np.linalg.norm(B - A)
-    P, s = courbe(A, B, chord * 0.09)
+    P, s = courbe(A, B, chord * 0.2)          # bien creusee : elle tombe a pic du flanc, puis file au loin
     # l'entite : au-dessus des nuages, a l'air libre pres du bas (la lumiere du ciel ; les maillons sont places depuis elle)
     feet = (int(math.floor(B[0])), int(cy) + 3, int(math.floor(B[2])))
     E = np.array([feet[0] + 0.5, feet[1] + 0.5, feet[2] + 0.5])
@@ -137,7 +142,7 @@ def chaine(name, cx, cz, ang, recul, portee):
     # verification : la chaine ne traverse pas l'ile (hors du premier bloc)
     hits = 0
     for p, si in zip(P[::4], s[::4]):
-        if si < 1.5:
+        if si < 3:
             continue
         zi, xi = col(p[0], p[2])
         y = int(math.floor(p[1]))
@@ -148,7 +153,7 @@ def chaine(name, cx, cz, ang, recul, portee):
 
 
 def yml(ch):
-    out = ["  %s:" % ch["name"], "    hauteur-centre: 0.5", "    parties:"]
+    out = ["  %s:" % ch["name"], "    hauteur-centre: 0.5", "    echelle: %g" % ECHELLE, "    parties:"]
     c = ch["A"] - ch["E"]
     for p, q in ch["links"]:
         t = p - ch["E"]

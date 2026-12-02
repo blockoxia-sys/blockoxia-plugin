@@ -293,6 +293,14 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         // /deco plan <nom> [retirer] : un PLAN de decors (plans/<nom>.yml), pose ou retire d'un coup ; marche aussi
         // depuis la console (les ponts du hub, 01/12)
+        // /deco recharger : relit decors.yml et decors/*.yml sans redemarrer (regler les chaines du hub, 02/12) ; les
+        // decors deja poses gardent leurs morceaux : reposer leur plan pour voir les changements
+        if (args.length >= 1 && args[0].equalsIgnoreCase("recharger") && sender.hasPermission(PERMISSION)) {
+            decos.clear();
+            load();
+            sender.sendMessage("Decors recharges : " + decos.size());
+            return true;
+        }
         if (args.length >= 2 && args[0].equalsIgnoreCase("plan") && sender.hasPermission(PERMISSION)) {
             boolean remove = args.length >= 3 && args[2].equalsIgnoreCase("retirer");
             sender.sendMessage(remove ? removePlan(args[1]) : runPlan(args[1]));
@@ -1423,22 +1431,47 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                 parties:
                   - {modele: lanterne_jardin}
                   - {modele: lanterne_jardin_haut, decalage: [0, 3, 0]}
-              # le panneau geant du spawn, entre les 2 grands piliers (Meox, 02/12) : il se balance au bout de ses chaines
+              # le panneau geant du spawn, entre les 2 grands piliers du MILIEU de l'arene (Meox, 02/12) : 29 blocs, il se
+              # balance au bout de ses chaines ; rev 2 = la bonne paire de piliers (remplace la premiere version)
               panneau_spawn:
+                rev: 2
                 hauteur-centre: 0.5
                 parties:
-                  - {modele: panneau_spawn_0, decalage: [6, 15, 0], animation: balance, axe: x, pivot: [104.0, 104.0, 8.0], amplitude: 2.5, periode: 4.5}
-                  - {modele: panneau_spawn_1, decalage: [3, 15, 0], animation: balance, axe: x, pivot: [56.0, 104.0, 8.0], amplitude: 2.5, periode: 4.5}
-                  - {modele: panneau_spawn_2, decalage: [0, 15, 0], animation: balance, axe: x, pivot: [8.0, 104.0, 8.0], amplitude: 2.5, periode: 4.5}
-                  - {modele: panneau_spawn_3, decalage: [-3, 15, 0], animation: balance, axe: x, pivot: [-40.0, 104.0, 8.0], amplitude: 2.5, periode: 4.5}
-                  - {modele: panneau_spawn_4, decalage: [-6, 15, 0], animation: balance, axe: x, pivot: [-88.0, 104.0, 8.0], amplitude: 2.5, periode: 4.5}
-                  - {modele: panneau_spawn_5, decalage: [6, 18, 0], animation: balance, axe: x, pivot: [104.0, 56.0, 8.0], amplitude: 2.5, periode: 4.5}
-                  - {modele: panneau_spawn_6, decalage: [3, 18, 0], animation: balance, axe: x, pivot: [56.0, 56.0, 8.0], amplitude: 2.5, periode: 4.5}
-                  - {modele: panneau_spawn_7, decalage: [0, 18, 0], animation: balance, axe: x, pivot: [8.0, 56.0, 8.0], amplitude: 2.5, periode: 4.5}
-                  - {modele: panneau_spawn_8, decalage: [-3, 18, 0], animation: balance, axe: x, pivot: [-40.0, 56.0, 8.0], amplitude: 2.5, periode: 4.5}
-                  - {modele: panneau_spawn_9, decalage: [-6, 18, 0], animation: balance, axe: x, pivot: [-88.0, 56.0, 8.0], amplitude: 2.5, periode: 4.5}
-                  - {modele: panneau_spawn_10, decalage: [6, 21, 0], animation: balance, axe: x, pivot: [104.0, 8.0, 8.0], amplitude: 2.5, periode: 4.5}
-                  - {modele: panneau_spawn_11, decalage: [-6, 21, 0], animation: balance, axe: x, pivot: [-88.0, 8.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_0, decalage: [12, 12, 0], animation: balance, axe: x, pivot: [200.0, 152.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_1, decalage: [9, 12, 0], animation: balance, axe: x, pivot: [152.0, 152.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_2, decalage: [6, 12, 0], animation: balance, axe: x, pivot: [104.0, 152.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_3, decalage: [3, 12, 0], animation: balance, axe: x, pivot: [56.0, 152.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_4, decalage: [0, 12, 0], animation: balance, axe: x, pivot: [8.0, 152.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_5, decalage: [-3, 12, 0], animation: balance, axe: x, pivot: [-40.0, 152.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_6, decalage: [-6, 12, 0], animation: balance, axe: x, pivot: [-88.0, 152.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_7, decalage: [-9, 12, 0], animation: balance, axe: x, pivot: [-136.0, 152.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_8, decalage: [-12, 12, 0], animation: balance, axe: x, pivot: [-184.0, 152.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_9, decalage: [-15, 12, 0], animation: balance, axe: x, pivot: [-232.0, 152.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_10, decalage: [15, 15, 0], animation: balance, axe: x, pivot: [248.0, 104.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_11, decalage: [12, 15, 0], animation: balance, axe: x, pivot: [200.0, 104.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_12, decalage: [9, 15, 0], animation: balance, axe: x, pivot: [152.0, 104.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_13, decalage: [6, 15, 0], animation: balance, axe: x, pivot: [104.0, 104.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_14, decalage: [3, 15, 0], animation: balance, axe: x, pivot: [56.0, 104.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_15, decalage: [0, 15, 0], animation: balance, axe: x, pivot: [8.0, 104.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_16, decalage: [-3, 15, 0], animation: balance, axe: x, pivot: [-40.0, 104.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_17, decalage: [-6, 15, 0], animation: balance, axe: x, pivot: [-88.0, 104.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_18, decalage: [-9, 15, 0], animation: balance, axe: x, pivot: [-136.0, 104.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_19, decalage: [-12, 15, 0], animation: balance, axe: x, pivot: [-184.0, 104.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_20, decalage: [-15, 15, 0], animation: balance, axe: x, pivot: [-232.0, 104.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_21, decalage: [15, 18, 0], animation: balance, axe: x, pivot: [248.0, 56.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_22, decalage: [12, 18, 0], animation: balance, axe: x, pivot: [200.0, 56.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_23, decalage: [9, 18, 0], animation: balance, axe: x, pivot: [152.0, 56.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_24, decalage: [6, 18, 0], animation: balance, axe: x, pivot: [104.0, 56.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_25, decalage: [3, 18, 0], animation: balance, axe: x, pivot: [56.0, 56.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_26, decalage: [0, 18, 0], animation: balance, axe: x, pivot: [8.0, 56.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_27, decalage: [-3, 18, 0], animation: balance, axe: x, pivot: [-40.0, 56.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_28, decalage: [-6, 18, 0], animation: balance, axe: x, pivot: [-88.0, 56.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_29, decalage: [-9, 18, 0], animation: balance, axe: x, pivot: [-136.0, 56.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_30, decalage: [-12, 18, 0], animation: balance, axe: x, pivot: [-184.0, 56.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_31, decalage: [-15, 18, 0], animation: balance, axe: x, pivot: [-232.0, 56.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_32, decalage: [12, 21, 0], animation: balance, axe: x, pivot: [200.0, 8.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_33, decalage: [-12, 21, 0], animation: balance, axe: x, pivot: [-184.0, 8.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_34, decalage: [-15, 21, 0], animation: balance, axe: x, pivot: [-232.0, 8.0, 8.0], amplitude: 2.5, periode: 4.5}
               cristal_rouge:
                 boite: [3, 0, 3, 13, 16, 13]
                 lumiere: [[8, 8, 8]]

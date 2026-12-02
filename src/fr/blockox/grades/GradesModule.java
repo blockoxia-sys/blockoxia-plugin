@@ -92,7 +92,7 @@ public final class GradesModule implements Listener {
     private final Map<UUID, Location> lastTrail = new ConcurrentHashMap<>();
 
     /** Quelques poussieres qui passent d'une couleur a l'autre (celles du grade), juste sous les pieds de qui vole.
-     * Leger : 3 particules toutes les 3 ticks par joueur en vol, une petite bouffee de temps en temps s'il fait du
+     * Leger : 5 grains de poussiere + 4 petits nuages toutes les 3 ticks par joueur en vol, une petite bouffee de temps en temps s'il fait du
      * surplace, et seuls les joueurs proches les recoivent. */
     private void flyTrail() {
         for (Player p : Bukkit.getOnlinePlayers()) {
@@ -111,7 +111,10 @@ public final class GradesModule implements Listener {
             Particle.DustTransition dust = new Particle.DustTransition(
                     Color.fromRGB(g.c1), Color.fromRGB(g.c2), moved ? 0.9f : 0.7f);
             p.getWorld().spawnParticle(Particle.DUST_COLOR_TRANSITION, at.getX(), at.getY() - 0.08, at.getZ(),
-                    moved ? 3 : 2, 0.2, 0.03, 0.2, 0, dust);
+                    moved ? 5 : 2, 0.22, 0.04, 0.22, 0, dust);
+            // (Meox, 02/12 : "plus intense, en mode nuage") : de petits nuages blancs sous les pieds, qui s'etirent derriere
+            p.getWorld().spawnParticle(Particle.CLOUD, at.getX(), at.getY() - 0.2, at.getZ(),
+                    moved ? 4 : 2, 0.28, 0.05, 0.28, 0.012);
         }
     }
 
