@@ -72,7 +72,8 @@ public final class QuetesModule implements Listener, CommandExecutor {
     private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
     private static final int GOLD = 0xFFB320, GRAY = 0x9A9AA8, WHITE = 0xF2F2F6, GREEN = 0x6FE07A, VIOLET = 0xB9A6FF;
     private static final UUID GUIDE_SKIN = UUID.fromString("5e0b5f7c-1c3a-4c5e-9a10-0000000000e9");
-    private static final float GUIDE_REST_YAW = 180f;
+    /** (02/12 au soir) : au repos, Leon regarde le POINT D'APPARITION du hub (il accueille ceux qui arrivent). */
+    private float guideRestYaw = 180f;
 
     private record Quest(String id, String type, String world, Set<Material> blocks, int goal, long gems, Material icon,
                          String text) {
@@ -476,7 +477,9 @@ public final class QuetesModule implements Listener, CommandExecutor {
         }
         // tourne vers le NORD (yaw 180) : vers le spawn du hub, d'ou arrivent les joueurs (Meox, 02/12 : les PNJ
         // tournaient le dos aux joueurs)
-        Location guideAt = new Location(w, guideX + 0.5, guideY, guideZ + 0.5, GUIDE_REST_YAW, 0f);
+        Location sp = w.getSpawnLocation();
+        guideRestYaw = (float) Math.toDegrees(Math.atan2(-(sp.getX() - (guideX + 0.5)), sp.getZ() - (guideZ + 0.5)));
+        Location guideAt = new Location(w, guideX + 0.5, guideY, guideZ + 0.5, guideRestYaw, 0f);
         w.addPluginChunkTicket(guideAt.getBlockX() >> 4, guideAt.getBlockZ() >> 4, plugin);
         for (Entity old : w.getChunkAt(guideAt.getBlockX() >> 4, guideAt.getBlockZ() >> 4).getEntities()) {
             if (old.getPersistentDataContainer().has(guideKey, PersistentDataType.BYTE)
@@ -497,7 +500,7 @@ public final class QuetesModule implements Listener, CommandExecutor {
             m.getEquipment().setItemInMainHand(new ItemStack(Material.WRITABLE_BOOK));
             m.getPersistentDataContainer().set(guideKey, PersistentDataType.BYTE, (byte) 1);
         });
-        guide.setBodyYaw(GUIDE_REST_YAW);
+        guide.setBodyYaw(guideRestYaw);
         // son gros sac a dos d'aventurier, dans le dos (Meox, 02/12) ; meme marque : retire avec lui au redemarrage
         guideBag = fr.blockox.hub.PnjTenue.backpack(guide, guideBagKey, "sac");
     }
@@ -523,10 +526,10 @@ public final class QuetesModule implements Listener, CommandExecutor {
             float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
             guide.setRotation(yaw, (float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
             guide.setBodyYaw(yaw);                          // le corps suit la tete (sinon il reste de travers)
-        } else if (Math.abs(guide.getLocation().getYaw() - GUIDE_REST_YAW) > 0.5f
-                || Math.abs(guide.getBodyYaw() - GUIDE_REST_YAW) > 0.5f) {
-            guide.setRotation(GUIDE_REST_YAW, 0f);          // personne autour : il revient face au spawn
-            guide.setBodyYaw(GUIDE_REST_YAW);
+        } else if (Math.abs(guide.getLocation().getYaw() - guideRestYaw) > 0.5f
+                || Math.abs(guide.getBodyYaw() - guideRestYaw) > 0.5f) {
+            guide.setRotation(guideRestYaw, 0f);          // personne autour : il revient face au spawn
+            guide.setBodyYaw(guideRestYaw);
         }
         fr.blockox.hub.PnjTenue.follow(guideBag, guide);    // le sac suit le corps
     }
