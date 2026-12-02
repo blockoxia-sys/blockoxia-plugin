@@ -1,0 +1,10 @@
+Outils de la MAP de la Prison « Les Mines Rouges » (le décor vient de rendu2.html : c'est la même source pour les images et pour la carte).
+- rendu2.html : le décor (blocs, mines A à Z, zones) + le rendu 3D. Vue : rendu2.html#vue=N&w=1920&h=1080 (rendre2.ps1 -Vues 0,1,2).
+- faire_pdf2.py <dossier des images> <sortie.pdf> : le PDF de présentation (docs/prison_rendus_v3.pdf).
+- exporter.js (Node.js) : fait tourner le décor sans le dessin et écrit monde.bin, marge.bin, hauteurs.bin, monde.json.
+- faire_carte.py <dossier sortie> : vrais blocs Minecraft -> 4 fichiers .schem (Sponge v2) + les réglages du plugin aux bonnes coordonnées.
+- poser_reglages.py <dossier sortie> <dossier du serveur ARRÊTÉ> : pose prison-mines.yml, prison-afk.yml, prison-caisses.yml,
+  prison-pnj.yml et le spawn Multiverse du monde prison (les warps : /setwarp de HuskHomes, voir carte/INSTALLER.txt).
+Le monde : mv create prison normal -g Blockoxia:prison (une mer à la couche 40, PrisonGenerateur.java).
+Coller : console -> //world prison, puis pour chaque morceau : schem load prison_mines_rouges_N et //paste -o -a
+Coordonnées : x et z = ceux du décor, y Minecraft = y du décor + 20.

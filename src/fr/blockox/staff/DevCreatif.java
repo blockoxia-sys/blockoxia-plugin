@@ -28,8 +28,10 @@ public final class DevCreatif implements Listener {
         Bukkit.getPluginManager().registerEvents(this, plugin);
     }
 
+    /** La Survie et la Prison se testent comme un joueur : pas de creatif automatique (Matheo, 01/12). */
     private static boolean survie(Player p) {
-        return p.getWorld().getName().startsWith("survie");
+        String w = p.getWorld().getName();
+        return w.startsWith("survie") || w.equals("prison");
     }
 
     private void later(Player p, long ticks) {

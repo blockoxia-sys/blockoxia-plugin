@@ -13,6 +13,7 @@ import fr.blockox.hub.TabList;
 import fr.blockox.niveaux.NiveauxModule;
 import fr.blockox.plots.PlotGenerator;
 import fr.blockox.plots.PlotsModule;
+import fr.blockox.prison.PrisonModule;
 import fr.blockox.quetes.QuetesModule;
 import fr.blockox.staff.DecoTool;
 import fr.blockox.staff.PerfFile;
@@ -29,6 +30,7 @@ public final class Blockoxia extends JavaPlugin {
     private GradesModule grades;
     private QuetesModule quetes;
     private NiveauxModule niveaux;
+    private PrisonModule prison;
 
     @Override
     public void onEnable() {
@@ -72,6 +74,14 @@ public final class Blockoxia extends JavaPlugin {
             quetes = null;
             getLogger().severe("Quetes du jour : le module n'a pas demarre : " + e);
         }
+        // la Prison (Matheo, 01/12) : module tout neuf, meme protection
+        try {
+            prison = new PrisonModule(this, grades, gems);
+            prison.enable();
+        } catch (RuntimeException e) {
+            prison = null;
+            getLogger().severe("Prison : le module n'a pas demarre : " + e);
+        }
     }
 
     @Override
@@ -85,11 +95,18 @@ public final class Blockoxia extends JavaPlugin {
         if (niveaux != null) {
             niveaux.disable();
         }
+        if (prison != null) {
+            prison.disable();
+        }
     }
 
-    /** Multiverse demande le generateur ainsi : mv create creatif normal -g Blockoxia */
+    /** Multiverse demande le generateur ainsi : mv create creatif normal -g Blockoxia (les parcelles)
+     *  ou mv create prison normal -g Blockoxia:prison (la mer de la Prison). */
     @Override
     public ChunkGenerator getDefaultWorldGenerator(String worldName, String id) {
+        if ("prison".equalsIgnoreCase(id)) {
+            return new fr.blockox.prison.PrisonGenerateur();
+        }
         return new PlotGenerator();
     }
 }

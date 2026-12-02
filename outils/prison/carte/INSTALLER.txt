@@ -1,0 +1,38 @@
+LA CARTE DE LA PRISON « Les Mines Rouges » : la poser sur le VRAI serveur (chez Meox)
+Faite par Mathéo (avec son Claude) le 02/12, testée sur son serveur de test. À faire à deux, serveur sauvegardé.
+
+Ce qu'il y a ici
+- prison_mines_rouges_1.schem à _4.schem : toute la carte (environ 680 x 860 blocs, du y 20 au y 279), en 4 morceaux.
+- prison-mines.yml, prison-afk.yml, prison-caisses.yml, prison-pnj.yml : les réglages du plugin pour CETTE carte
+  (les 26 mines A à Z + la mine PvP, la zone AFK, les 5 caisses, le Directeur Corindon).
+
+Avant
+- La Prison reste FERMÉE aux joueurs (ouverte: false dans le menu des modes) tant qu'on n'a pas décidé à deux de l'ouvrir.
+- Faire une sauvegarde fraîche (la console).
+- Le plugin à jour (main) contient le générateur du monde : une mer sans fin à la couche 40 (PrisonGenerateur.java).
+- S'il existe déjà un monde « prison » sur le vrai serveur : le regarder ensemble avant de le remplacer.
+
+1. Créer le monde (console) :
+     mv create prison normal -g Blockoxia:prison
+2. Copier les 4 .schem dans plugins/FastAsyncWorldEdit/schematics/
+3. Coller la carte (console), un morceau après l'autre, en attendant la ligne « ... elapsed » à chaque fois :
+     //world prison
+     schem load prison_mines_rouges_1
+     //paste -o -a
+   puis pareil avec _2, _3 et _4. (-o = à sa place d'origine, -a = sans écraser la mer avec de l'air.)
+4. Arrêter le serveur. Copier les 4 fichiers .yml dans plugins/Blockoxia/ (ils remplacent ceux de la Prison).
+5. Le spawn du monde prison (Multiverse, plugins/Multiverse-Core/worlds.yml, bloc « minecraft:prison ») :
+     spawn-location : x 256.5, y 67.0, z 551.5, yaw 180 (tourné vers le pont), et adjust-spawn: false
+   (ou en jeu, debout à cet endroit : /mv setspawn)
+6. Redémarrer. En jeu, créer les 2 warps avec HuskHomes (le plugin n'a plus son propre /warp, pour ne pas gêner HuskHomes) :
+     caisses : debout en x 178.5, y 67, z 414.5, regard vers l'ouest -> /setwarp caisses
+     afk     : debout en x 300.5, y 67, z 545.5, regard vers l'est   -> /setwarp afk
+   Penser aux droits HuskHomes de ces warps : tant que la Prison est fermée, ils ne doivent pas servir aux joueurs.
+7. Multiverse-Inventories : mettre le monde prison dans son propre groupe (un inventaire par mode).
+8. Vérifier : /prisonadmin mine liste (27 mines), /prison, /mines, /afk, les caisses (clic droit sur les coffres de l'Ender).
+
+Repères
+- Coordonnées : x et z comme sur le plan (docs/prison_rendus_v3.pdf), y Minecraft = y du décor + 20.
+- La mine A fait 120 x 120 x 15 (216 000 blocs) : si le remplissage fait ramer, la rendre plus petite (prison-mines.yml).
+- Le minerai d'émeraude rouge est pour l'instant un bloc de redstone : à remplacer par le bloc du pack.
+- Pour refaire la carte : voir ../LISEZMOI.txt (rendu2.html -> exporter.js -> faire_carte.py).

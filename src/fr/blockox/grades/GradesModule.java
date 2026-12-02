@@ -72,6 +72,8 @@ public final class GradesModule implements Listener {
     private final JavaPlugin plugin;
     private final Map<UUID, Grade> grades = new ConcurrentHashMap<>();
     private int frame;
+    /** Ce qu'un autre module met AVANT le pseudo dans Tab (la Prison : [P1][C], Matheo 01/12). Vide par defaut. */
+    private java.util.function.Function<Player, Component> avantPseudo = p -> Component.empty();
 
     public GradesModule(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -209,7 +211,20 @@ public final class GradesModule implements Listener {
             place(board, p, g);
         }
         if (!g.shine && g != Grade.PREMIUM) {
-            p.playerListName(badge(g, false).append(Component.text(" ")).append(name(g, p.getName(), false)));
+            p.playerListName(avantPseudo.apply(p).append(badge(g, false)).append(Component.text(" "))
+                    .append(name(g, p.getName(), false)));
+        }
+    }
+
+    /** Un module (la Prison) choisit ce qui s'affiche avant le pseudo dans Tab. */
+    public void avantPseudoTab(java.util.function.Function<Player, Component> f) {
+        avantPseudo = f == null ? p -> Component.empty() : f;
+    }
+
+    /** A appeler quand ce qui est avant le pseudo change (nouveau rang, changement de monde...). */
+    public void rafraichirTab(Player p) {
+        if (p.isOnline()) {
+            refresh(p);
         }
     }
 
@@ -266,7 +281,8 @@ public final class GradesModule implements Listener {
         for (Player p : Bukkit.getOnlinePlayers()) {
             Grade g = grades.get(p.getUniqueId());
             if (g != null && (g.shine || g == Grade.PREMIUM)) {
-                p.playerListName(badge(g, true).append(Component.text(" ")).append(name(g, p.getName(), true)));
+                p.playerListName(avantPseudo.apply(p).append(badge(g, true)).append(Component.text(" "))
+                        .append(name(g, p.getName(), true)));
             }
         }
     }

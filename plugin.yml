@@ -53,7 +53,88 @@ commands:
     description: "Montrer ou l'on peut poser des cadres d'UI a l'ecran (test, devs)"
     usage: /uitest
     permission: blockoxia.dev.deco
+  prison:
+    description: "Aller dans la Prison (Les Mines Rouges) ; dedans : le menu des mines"
+    usage: /prison
+  mines:
+    description: "Les mines de la Prison : le menu, ou /mine <lettre> pour y aller"
+    usage: /mine [lettre]
+    aliases: [mine]
+  pioche:
+    description: "Ta pioche de la Prison (bientot : ses ameliorations)"
+    usage: /pioche
+  vendre:
+    description: "Vendre ce que tu as mine (tout, ou seulement ta main)"
+    usage: /vendre [main]
+    aliases: [sell]
+  rankup:
+    description: "Passer au rang suivant de la Prison"
+    usage: /rankup
+    aliases: [ru]
+  rankupmax:
+    description: "Monter d'autant de rangs que possible"
+    usage: /rankupmax
+    aliases: [rumax]
+  prestige:
+    description: "Au dernier rang de la Prison : t'evader (prestige) et repartir au rang A, plus fort"
+    usage: /prestige
+  reliques:
+    description: "Tes reliques de la Prison et les quetes de relique"
+    usage: /reliques
+    aliases: [relique]
+  cles:
+    description: "Tes cles de la Prison : ouvrir les caisses (elles se gagnent en jouant, jamais achetees)"
+    usage: /cles
+    aliases: [caisses, caisse, cle]
+  storage:
+    description: "Ton stockage de la Prison : tes cles et tes lootbox rangees"
+    usage: /storage
+    aliases: [stockage]
+  payer:
+    description: "Donner des dollars de la Prison a un joueur (petite taxe)"
+    usage: /payer <joueur> <montant>
+    aliases: [pay]
+  baltop:
+    description: "Les plus riches de la Prison"
+    usage: /baltop
+  classement:
+    description: "Les meilleurs de la Prison (prestige, blocs mines)"
+    usage: /classement [prestige|blocs]
+    aliases: [top]
+  echange:
+    description: "Echanger des objets avec un joueur, en securite"
+    usage: /echange <joueur>
+    aliases: [trade]
+  pvp:
+    description: "Entrer dans la mine PvP de la Prison (avec une mise)"
+    usage: /pvp
+  cellule:
+    description: "Ta cellule de la Prison (construire, vendre) ; /cellule <joueur> pour visiter"
+    usage: /cellule [joueur|ajouter|retirer|info]
+    aliases: [cellules, cell]
+  pets:
+    description: "Tes pets de la Prison (ils te suivent et donnent un bonus)"
+    usage: /pets
+    aliases: [pet]
+  afk:
+    description: "La zone AFK de la Prison (on y gagne un peu, sans miner)"
+    usage: /afk
+  argent:
+    description: "Tes dollars de la Prison"
+    usage: /argent
+    aliases: [bal, balance]
+  prisonadmin:
+    description: "Outils de la Prison (staff) : argent, rang, mines, recharger"
+    usage: /prisonadmin
+    permission: blockoxia.prison.admin
+    aliases: [padmin]
 permissions:
+  blockoxia.prison.admin:
+    description: "Gerer la Prison : mines, argent et rang des joueurs, construire dans le monde prison en creatif"
+    default: op
+  blockoxia.prison.test:
+    description: "Entrer dans la Prison avant son ouverture (testeurs)"
+    default: op
   blockoxia.dev.deco:
     description: "Poser et retirer les decors 3D du hub (les devs)"
     default: op
