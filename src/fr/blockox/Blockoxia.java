@@ -90,6 +90,8 @@ public final class Blockoxia extends JavaPlugin {
         try {
             prison = new PrisonModule(this, grades, gems);
             prison.enable();
+            // la boussole en case 1, la carte des mines en case 5 (Meox, 02/12 : aller vite dans sa mine)
+            new fr.blockox.prison.PrisonBarre(this, "prison").enable();
         } catch (RuntimeException e) {
             prison = null;
             getLogger().severe("Prison : le module n'a pas demarre : " + e);
