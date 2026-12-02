@@ -1,0 +1,211 @@
+"""LES CHAINES GEANTES qui retiennent les iles du hub (Meox, 02/12 : "des chaines gigantesques pour accrocher les iles,
+comme si elles etaient attachees quelque part sous les nuages, pour pas qu'elles s'envolent ; une courbe, qu'elles aillent
+loin, animees ; c'est toi qui les places").
+Chaque chaine part du DESSOUS d'une ile (un peu a l'interieur du bord, enfoncee d'un bloc), descend en courbe vers
+l'exterieur et s'enfonce dans la MER DE NUAGES. Elle est faite de maillons geants (modele chaine_maillon du pack, peint),
+enlaces : un sur deux est tourne d'un quart de tour autour de la chaine. Elle se balance doucement autour de la droite
+qui relie ses deux bouts (les accroches ne bougent pas, le ventre oscille).
+Lit la carte du hub (hubrender/hub.npy, faite par carte_hub.py sur une sauvegarde). Ecrit, pour la baguette (DecoTool) :
+  <serveur>/plugins/Blockoxia/decors/chaines_hub.yml  (un decor par chaine : ses maillons, places et tournes)
+  <serveur>/plugins/Blockoxia/plans/chaines_hub.yml   (ou les poser : /deco plan chaines_hub, ou "... retirer")
+et l'apercu hubrender/apercu_chaines.png (vue de cote de chaque chaine, avec l'ile et les nuages).
+Usage : python chaines.py <dossier du serveur> [<autre dossier>...]"""
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+HERE = Path(__file__).parent
+R = HERE.parent / "hubrender"
+X0, Z0 = -260, -230
+PAS = 36 / 16                   # le pas entre deux maillons (blocs) : voir chaine_maillon.py
+DEMI = 24 / 16                  # la moitie de la longueur d'un maillon
+
+# les chaines : (nom, centre de l'ile x, z, angle en degres (0 = est, 90 = sud), recul sous l'ile, portee dehors)
+CHAINES = [
+    ("chaine_hub_1", -197, -74, 270, 9, 22),
+    ("chaine_hub_2", -197, -74, 300, 9, 24),
+    ("chaine_hub_3", -197, -74, 330, 9, 20),
+]
+
+ids = np.load(R / "hub.npy")
+names = (R / "hub.names.txt").read_text(encoding="utf-8").split("\n")
+base = [n.split("[")[0].replace("minecraft:", "") for n in names]
+cloud = np.isin(ids, [i for i, b in enumerate(base) if b in ("white_wool", "snow_block")])
+air = np.isin(ids, [i for i, b in enumerate(base) if b in ("air", "light", "barrier", "cave_air", "structure_void")])
+solid = ~air & ~cloud
+solid[:50] = False
+cnt = solid.sum(0)
+has = cnt >= 3
+bot = np.where(solid.any(0), np.argmax(solid, 0), -1)
+cl = cloud.copy()
+cl[60:] = False
+ctop = np.where(cl.any(0), cl.shape[0] - 1 - np.argmax(cl[::-1], 0), -1)
+
+
+def col(x, z):
+    return int(math.floor(z)) - Z0, int(math.floor(x)) - X0
+
+
+def rim(cx, cz, ang):
+    a = math.radians(ang)
+    last = 0
+    for r in range(0, 120):
+        zi, xi = col(cx + r * math.cos(a), cz + r * math.sin(a))
+        if not (0 <= zi < has.shape[0] and 0 <= xi < has.shape[1]):
+            break
+        if has[zi, xi]:
+            last = r
+    return last
+
+
+def courbe(A, B, sag):
+    """La chaine : la corde de A a B, creusee vers le bas (une parabole), echantillonnee finement."""
+    t = np.linspace(0, 1, 800)[:, None]
+    P = A + (B - A) * t
+    P[:, 1] -= sag * 4 * t[:, 0] * (1 - t[:, 0])
+    seg = np.linalg.norm(np.diff(P, axis=0), axis=1)
+    s = np.concatenate([[0], np.cumsum(seg)])
+    return P, s
+
+
+def quat(M):
+    """Matrice de rotation 3 x 3 -> quaternion (x, y, z, w)."""
+    m = M
+    tr = m[0, 0] + m[1, 1] + m[2, 2]
+    if tr > 0:
+        S = math.sqrt(tr + 1.0) * 2
+        w, x, y, z = 0.25 * S, (m[2, 1] - m[1, 2]) / S, (m[0, 2] - m[2, 0]) / S, (m[1, 0] - m[0, 1]) / S
+    elif m[0, 0] > m[1, 1] and m[0, 0] > m[2, 2]:
+        S = math.sqrt(1.0 + m[0, 0] - m[1, 1] - m[2, 2]) * 2
+        w, x, y, z = (m[2, 1] - m[1, 2]) / S, 0.25 * S, (m[0, 1] + m[1, 0]) / S, (m[0, 2] + m[2, 0]) / S
+    elif m[1, 1] > m[2, 2]:
+        S = math.sqrt(1.0 + m[1, 1] - m[0, 0] - m[2, 2]) * 2
+        w, x, y, z = (m[0, 2] - m[2, 0]) / S, (m[0, 1] + m[1, 0]) / S, 0.25 * S, (m[1, 2] + m[2, 1]) / S
+    else:
+        S = math.sqrt(1.0 + m[2, 2] - m[0, 0] - m[1, 1]) * 2
+        w, x, y, z = (m[1, 0] - m[0, 1]) / S, (m[0, 2] + m[2, 0]) / S, (m[1, 2] + m[2, 1]) / S, 0.25 * S
+    return x, y, z, w
+
+
+F = np.diag([-1.0, 1.0, -1.0])    # le demi-tour que le jeu fait faire a chaque item display (voir DecoTool.toWorld)
+
+
+def chaine(name, cx, cz, ang, recul, portee):
+    a = math.radians(ang)
+    d = np.array([math.cos(a), 0, math.sin(a)])
+    r0 = rim(cx, cz, ang)
+    # l'accroche du haut : sous l'ile, "recul" blocs a l'interieur du bord, enfoncee d'un bloc dans le dessous
+    ax, az = cx + (r0 - recul) * d[0], cz + (r0 - recul) * d[2]
+    zi, xi = col(ax, az)
+    A = np.array([math.floor(ax) + 0.5, bot[zi, xi] + 1.0, math.floor(az) + 0.5])
+    # l'accroche du bas : "portee" blocs dehors, enfoncee d'un bloc et demi dans les nuages
+    bx, bz = cx + (r0 + portee) * d[0], cz + (r0 + portee) * d[2]
+    zi, xi = col(bx, bz)
+    cy = ctop[zi, xi]
+    if cy < 0:                                    # pas de nuage juste la : le plus proche autour
+        best = None
+        for dz in range(-8, 9):
+            for dx in range(-8, 9):
+                if ctop[zi + dz, xi + dx] >= 0 and (best is None or dx * dx + dz * dz < best[0]):
+                    best = (dx * dx + dz * dz, dx, dz)
+        bx, bz, cy = bx + best[1], bz + best[2], ctop[zi + best[2], xi + best[1]]
+    B = np.array([math.floor(bx) + 0.5, cy + 1 - 1.5, math.floor(bz) + 0.5])
+    chord = np.linalg.norm(B - A)
+    P, s = courbe(A, B, chord * 0.09)
+    # l'entite : au-dessus des nuages, a l'air libre pres du bas (la lumiere du ciel ; les maillons sont places depuis elle)
+    feet = (int(math.floor(B[0])), int(cy) + 3, int(math.floor(B[2])))
+    E = np.array([feet[0] + 0.5, feet[1] + 0.5, feet[2] + 0.5])
+    n = np.cross(B - A, [0, 1, 0])
+    n /= np.linalg.norm(n)
+    links, k = [], 0
+    while DEMI + k * PAS < s[-1] - DEMI * 0.3:
+        si = DEMI + k * PAS
+        j = min(len(s) - 2, int(np.searchsorted(s, si)))
+        c = P[j]
+        tg = P[j + 1] - P[j - 1 if j > 0 else j]
+        Y = -tg / np.linalg.norm(tg)                     # le long du maillon : vers le haut de la chaine
+        X = n if k % 2 == 0 else np.cross(Y, n)
+        X = X / np.linalg.norm(X)
+        Z = np.cross(X, Y)
+        M = np.stack([X, Y, Z], axis=1)
+        q = quat(M @ F)
+        links.append((c, q))
+        k += 1
+    # verification : la chaine ne traverse pas l'ile (hors du premier bloc)
+    hits = 0
+    for p, si in zip(P[::4], s[::4]):
+        if si < 1.5:
+            continue
+        zi, xi = col(p[0], p[2])
+        y = int(math.floor(p[1]))
+        if 0 <= y < solid.shape[0] and solid[y, zi, xi]:
+            hits += 1
+    axis = (B - A) / chord
+    return dict(name=name, A=A, B=B, E=E, feet=feet, links=links, axis=axis, P=P, hits=hits, d=d, cx=cx, cz=cz, r0=r0)
+
+
+def yml(ch):
+    out = ["  %s:" % ch["name"], "    hauteur-centre: 0.5", "    parties:"]
+    c = ch["A"] - ch["E"]
+    for p, q in ch["links"]:
+        t = p - ch["E"]
+        out.append("      - {modele: chaine_maillon, decalage: [%.3f, %.3f, %.3f], rot: [%.5f, %.5f, %.5f, %.5f], "
+                   "animation: balance, axe: [%.4f, %.4f, %.4f], centre: [%.3f, %.3f, %.3f], amplitude: 2.5, periode: 7}"
+                   % (t[0], t[1], t[2], q[0], q[1], q[2], q[3], ch["axis"][0], ch["axis"][1], ch["axis"][2], c[0], c[1], c[2]))
+    return "\n".join(out)
+
+
+def apercu(chs):
+    """Vue de cote de chaque chaine, dans son plan : le dessous de l'ile, les nuages, les maillons."""
+    font = ImageFont.truetype(r"C:\Windows\Fonts\segoeuib.ttf", 16)
+    W, H, k = 560, 560, 6
+    sheet = Image.new("RGB", (W * len(chs), H), (150, 195, 245))
+    for i, ch in enumerate(chs):
+        img = Image.new("RGB", (W, H), (150, 195, 245))
+        g = ImageDraw.Draw(img)
+        d = ch["d"]
+        def to(px, py):
+            return 40 + px * k, H - 30 - (py - 30) * k
+        for r in range(0, 100):
+            x, z = ch["cx"] + r * d[0], ch["cz"] + r * d[2]
+            zi, xi = col(x, z)
+            if not (0 <= zi < solid.shape[1] and 0 <= xi < solid.shape[2]):
+                continue
+            ys = np.nonzero(solid[:, zi, xi])[0]
+            for y in ys:
+                if y > 30 + (H - 30) / k:
+                    continue
+                g.rectangle([*to(r - ch["r0"] + 20, y + 1), *to(r - ch["r0"] + 21, y)], fill=(110, 100, 90))
+            cy = ctop[zi, xi]
+            if cy >= 0:
+                g.rectangle([*to(r - ch["r0"] + 20, cy + 1), *to(r - ch["r0"] + 21, 30)], fill=(245, 248, 252))
+        for p, q in ch["links"]:
+            r = (p[0] - ch["cx"]) * d[0] + (p[2] - ch["cz"]) * d[2]
+            x, y = to(r - ch["r0"] + 20, p[1])
+            g.ellipse([x - 6, y - 9, x + 6, y + 9], outline=(40, 40, 46), width=3)
+        g.text((10, 8), "%s : %d maillons, %.0f blocs, %s" % (ch["name"], len(ch["links"]), len(ch["links"]) * PAS,
+                                                          "OK" if ch["hits"] == 0 else "%d blocs traverses" % ch["hits"]),
+               font=font, fill=(20, 20, 30))
+        sheet.paste(img, (i * W, 0))
+    sheet.save(R / "apercu_chaines.png")
+
+
+if __name__ == "__main__":
+    chs = [chaine(*c) for c in CHAINES]
+    apercu(chs)
+    decors = "# Ecrit par outils/hub/chaines.py (ne pas modifier a la main : relancer l'outil)\ndecors:\n" + \
+             "\n".join(yml(c) for c in chs) + "\n"
+    plan = "# Ecrit par outils/hub/chaines.py : /deco plan chaines_hub (ou /deco plan chaines_hub retirer)\nmonde: hub\ndecors:\n" + \
+           "\n".join("  - [%s, %d, %d, %d, 0]" % (c["name"], *c["feet"]) for c in chs) + "\n"
+    for srv in sys.argv[1:]:
+        folder = Path(srv) / "plugins" / "Blockoxia"
+        (folder / "decors").mkdir(exist_ok=True)
+        (folder / "plans").mkdir(exist_ok=True)
+        (folder / "decors" / "chaines_hub.yml").write_text(decors, encoding="utf-8")
+        (folder / "plans" / "chaines_hub.yml").write_text(plan, encoding="utf-8")
+        print("ecrit dans", folder)
+    for c in chs:
+        print(c["name"], "A", c["A"], "B", c["B"], len(c["links"]), "maillons, traverse :", c["hits"])

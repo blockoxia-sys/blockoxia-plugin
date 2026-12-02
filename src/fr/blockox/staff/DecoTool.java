@@ -53,8 +53,10 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
     private static final int STEP = 10;                     // ticks entre deux poses de l'animation
 
     /** offset : le DECALAGE du morceau, en blocs (01/12 : un arbre de 6 blocs = 3 modeles de 2 blocs empiles). */
+    /** rot : l'orientation du morceau (quaternion x, y, z, w, repere de l'entite) ou null ; axisVec et center : un axe
+     * quelconque et le point par ou il passe (en blocs, repere de l'entite) pour la balance d'un morceau oriente. */
     private record Part(String model, String anim, String axis, double[] pivot, double amplitude, double period,
-                        double[] offset) {
+                        double[] offset, float[] rot, double[] axisVec, double[] center) {
     }
 
     /** scale : la taille (1 = celle de Blockbench) ; boxes : les boites de barrieres ; portal : le monde ou envoie le
@@ -188,9 +190,24 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             plugin.getLogger().warning("decors.yml : decors par defaut non ajoutes : " + e.getMessage());
         }
         ConfigurationSection s = yml.getConfigurationSection("decors");
-        if (s == null) {
-            return;
+        if (s != null) {
+            readDecos(s);
         }
+        // les decors ecrits par les outils (les chaines du hub...) : un fichier par chantier, regenere par son outil
+        File[] extra = new File(plugin.getDataFolder(), "decors").listFiles((dir, n) -> n.endsWith(".yml"));
+        if (extra != null) {
+            java.util.Arrays.sort(extra);
+            for (File f : extra) {
+                ConfigurationSection x = YamlConfiguration.loadConfiguration(f).getConfigurationSection("decors");
+                if (x != null) {
+                    readDecos(x);
+                }
+            }
+        }
+        plugin.getLogger().info("Decors 3D : " + decos.size());
+    }
+
+    private void readDecos(ConfigurationSection s) {
         for (String name : s.getKeys(false)) {
             ConfigurationSection c = s.getConfigurationSection(name);
             if (c == null) {
@@ -199,15 +216,18 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             List<Part> parts = new ArrayList<>();
             if (c.isList("parties")) {
                 for (Map<?, ?> m : c.getMapList("parties")) {
+                    double[] r = nums(m.get("rot"), 4, null);
                     parts.add(new Part(String.valueOf(m.get("modele")), m.get("animation") == null ? null
-                            : String.valueOf(m.get("animation")), m.get("axe") == null ? "y" : String.valueOf(m.get("axe")),
+                            : String.valueOf(m.get("animation")), m.get("axe") instanceof String a ? a : "y",
                             nums(m.get("pivot"), 3, new double[]{8, 8, 8}), num(m.get("amplitude"), 5), num(m.get("periode"), 3),
-                            nums(m.get("decalage"), 3, new double[]{0, 0, 0})));
+                            nums(m.get("decalage"), 3, new double[]{0, 0, 0}),
+                            r == null ? null : new float[]{(float) r[0], (float) r[1], (float) r[2], (float) r[3]},
+                            m.get("axe") instanceof List<?> ? nums(m.get("axe"), 3, null) : null, nums(m.get("centre"), 3, null)));
                 }
             } else {
                 parts.add(new Part(name, c.getString("animation"), c.getString("axe", "y"),
                         nums(c.getList("pivot"), 3, new double[]{8, 8, 8}), c.getDouble("amplitude", 5), c.getDouble("periode", 3),
-                        new double[]{0, 0, 0}));
+                        new double[]{0, 0, 0}, null, null, null));
             }
             Particle particle = null;
             Color color = null;
@@ -246,7 +266,6 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                     portal == null ? null : portal.getString("message"),
                     nums(c.getList("zone-portail"), 6, new double[0]), c.getBoolean("lumineux", false)));
         }
-        plugin.getLogger().info("Decors 3D : " + decos.size());
     }
 
     private static double num(Object o, double def) {
@@ -397,7 +416,12 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
             e.setViewRange((float) Math.max(2.0, 1.5 * deco.scale()));
             double[] off = part.offset();
-            if (deco.scale() != 1.0 || off[0] != 0 || off[1] != 0 || off[2] != 0) {
+            if (part.rot() != null) {                     // un morceau oriente : sa rotation et sa place (en blocs)
+                float s = (float) deco.scale();
+                float[] r = part.rot();
+                e.setTransformation(new Transformation(new Vector3f((float) off[0], (float) off[1], (float) off[2]),
+                        new Quaternionf(r[0], r[1], r[2], r[3]), new Vector3f(s, s, s), new Quaternionf()));
+            } else if (deco.scale() != 1.0 || off[0] != 0 || off[1] != 0 || off[2] != 0) {
                 float s = (float) deco.scale();
                 e.setTransformation(new Transformation(new Vector3f((float) off[0], (float) off[1], (float) off[2]),
                         new Quaternionf(), new Vector3f(s, s, s), new Quaternionf()));
@@ -654,7 +678,7 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             Map.entry("rambarde_corde", "Rambarde en corde"), Map.entry("cristal_rouge", "Cristal d'émeraude rouge"),
             Map.entry("grand_pilier", "Grand pilier (arche, 22 blocs)"),
             Map.entry("lierre_mur", "Lierre de mur"), Map.entry("lierre_pendant", "Lierre qui pend (sous un rebord)"), Map.entry("lierre_bloc", "Lierre autour d'un bloc"), Map.entry("buisson_azalee", "Buisson d'azalée fleuri"), Map.entry("buisson_automne", "Buisson d'automne"), Map.entry("buisson_cerisier", "Buisson de cerisier"), Map.entry("fougere", "Fougère"), Map.entry("touffe_fleurs", "Touffe de fleurs"), Map.entry("herbes_hautes", "Herbes hautes"), Map.entry("mousse_sol", "Tapis de mousse"), Map.entry("lianes_baies", "Lianes à baies (pendent)"), Map.entry("plante_pot", "Plante en pot"),
-            Map.entry("reverbere_fer", "Réverbère en fer forgé"), Map.entry("lampadaire_bois", "Lampadaire rustique (bois)"), Map.entry("lampadaire_quartz", "Lampadaire de quartz"), Map.entry("lampadaire_cuivre", "Lampadaire de cuivre"), Map.entry("lanterne_jardin", "Lanterne de jardin (pierre)"),
+            Map.entry("reverbere_fer", "Réverbère en fer forgé"), Map.entry("lampadaire_bois", "Lampadaire rustique (bois)"), Map.entry("lampadaire_quartz", "Lampadaire de quartz"), Map.entry("lampadaire_cuivre", "Lampadaire de cuivre"), Map.entry("lanterne_jardin", "Lanterne de jardin (pierre)"), Map.entry("panneau_spawn", "Panneau géant BLOCKOXIA (plan)"),
             Map.entry("coffre_commun", "Coffre commun"), Map.entry("coffre_rare", "Coffre rare"),
             Map.entry("coffre_legendaire", "Coffre légendaire"), Map.entry("coffre_peu_commun", "Coffre peu commun"),
             Map.entry("coffre_epique", "Coffre épique"), Map.entry("coffre_mythique", "Coffre mythique"),
@@ -1002,7 +1026,10 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                 if (animated) {
                     d.setInterpolationDelay(0);
                     d.setInterpolationDuration(STEP);
-                    d.setTransformation(pose(part, now + (d.getUniqueId().hashCode() & 1023) / 97.0, deco.scale()));
+                    // la phase vient du GROUPE (le decor entier), pas de l'entite : ses morceaux bougent ensemble
+                    String g = d.getPersistentDataContainer().get(groupKey, PersistentDataType.STRING);
+                    int seed = g != null ? g.hashCode() : d.getUniqueId().hashCode();
+                    d.setTransformation(pose(part, now + (seed & 1023) / 97.0, deco.scale()));
                 }
                 if (leaves) {
                     double want = deco.perSecond() * STEP / 20.0;
@@ -1027,6 +1054,22 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
     /** La pose d'un morceau anime au temps t : une rotation autour d'un pivot (balance, tourne) ou une hauteur (flotte). */
     private static Transformation pose(Part part, double t, double scale) {
         double phase = t / part.period() * Math.PI * 2;
+        if (part.rot() != null) {
+            // un morceau oriente (un maillon de chaine) : tout le decor tourne autour de l'axe (ex. la droite entre les
+            // deux bouts de la chaine : ses accroches ne bougent pas, son ventre se balance)
+            float a = "balance".equals(part.anim()) ? (float) Math.toRadians(part.amplitude() * Math.sin(phase)) : 0f;
+            double[] ax = part.axisVec() != null ? part.axisVec() : new double[]{0, 1, 0};
+            double[] c = part.center() != null ? part.center() : new double[]{0, 0, 0};
+            Vector3f axis = new Vector3f((float) ax[0], (float) ax[1], (float) ax[2]).normalize();
+            Quaternionf q = new Quaternionf().fromAxisAngleRad(axis.x, axis.y, axis.z, a);
+            float[] r = part.rot();
+            Quaternionf rot = new Quaternionf(q).mul(new Quaternionf(r[0], r[1], r[2], r[3]));
+            Vector3f center = new Vector3f((float) c[0], (float) c[1], (float) c[2]);
+            Vector3f tr = new Vector3f((float) part.offset()[0], (float) part.offset()[1], (float) part.offset()[2]).sub(center);
+            q.transform(tr).add(center);
+            float s = (float) scale;
+            return new Transformation(tr, rot, new Vector3f(s, s, s), new Quaternionf());
+        }
         Quaternionf q = new Quaternionf();
         Vector3f lift = new Vector3f();
         float a = switch (part.anim()) {
@@ -1380,6 +1423,22 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                 parties:
                   - {modele: lanterne_jardin}
                   - {modele: lanterne_jardin_haut, decalage: [0, 3, 0]}
+              # le panneau geant du spawn, entre les 2 grands piliers (Meox, 02/12) : il se balance au bout de ses chaines
+              panneau_spawn:
+                hauteur-centre: 0.5
+                parties:
+                  - {modele: panneau_spawn_0, decalage: [6, 15, 0], animation: balance, axe: x, pivot: [104.0, 104.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_1, decalage: [3, 15, 0], animation: balance, axe: x, pivot: [56.0, 104.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_2, decalage: [0, 15, 0], animation: balance, axe: x, pivot: [8.0, 104.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_3, decalage: [-3, 15, 0], animation: balance, axe: x, pivot: [-40.0, 104.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_4, decalage: [-6, 15, 0], animation: balance, axe: x, pivot: [-88.0, 104.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_5, decalage: [6, 18, 0], animation: balance, axe: x, pivot: [104.0, 56.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_6, decalage: [3, 18, 0], animation: balance, axe: x, pivot: [56.0, 56.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_7, decalage: [0, 18, 0], animation: balance, axe: x, pivot: [8.0, 56.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_8, decalage: [-3, 18, 0], animation: balance, axe: x, pivot: [-40.0, 56.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_9, decalage: [-6, 18, 0], animation: balance, axe: x, pivot: [-88.0, 56.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_10, decalage: [6, 21, 0], animation: balance, axe: x, pivot: [104.0, 8.0, 8.0], amplitude: 2.5, periode: 4.5}
+                  - {modele: panneau_spawn_11, decalage: [-6, 21, 0], animation: balance, axe: x, pivot: [-88.0, 8.0, 8.0], amplitude: 2.5, periode: 4.5}
               cristal_rouge:
                 boite: [3, 0, 3, 13, 16, 13]
                 lumiere: [[8, 8, 8]]
