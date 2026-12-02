@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Personnages Blockoxia</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Montserrat:wght@500;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root { --bg: #11131a; --card: #1a1d27; --border: rgba(255, 255, 255, .08); --muted: #aab0bd; --gold: #ffb320; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: radial-gradient(1200px 600px at 50% -10%, #2a4f9a 0%, var(--bg) 60%); background-color: var(--bg);
+      color: #fff; font-family: Montserrat, system-ui, sans-serif; min-height: 100vh; }
+    header { text-align: center; padding: 48px 16px 18px; }
+    header p { margin: 0 0 6px; font-weight: 800; font-size: 13px; letter-spacing: .12em; color: var(--gold); text-transform: uppercase; }
+    h1 { margin: 0; font-family: Bungee, sans-serif; font-size: clamp(28px, 4vw, 46px); letter-spacing: .02em; }
+    header span { display: block; margin-top: 10px; color: var(--muted); font-weight: 600; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; max-width: 1240px; margin: 0 auto; padding: 18px 16px 60px; }
+    .card { position: relative; border-radius: 18px; background: var(--card); border: 1px solid var(--border); overflow: hidden;
+      border-top: 3px solid var(--c); transition: transform .2s, box-shadow .2s; }
+    .card:hover { transform: translateY(-4px); box-shadow: 0 18px 40px -20px var(--c); }
+    .stage { height: 330px; background: radial-gradient(260px 200px at 50% 70%, color-mix(in srgb, var(--c) 30%, transparent), transparent 70%); }
+    .stage canvas { display: block; margin: 0 auto; }
+    .info { padding: 4px 18px 18px; }
+    .role { display: inline-block; font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 20px; background: var(--c); color: #160d00; }
+    h2 { margin: 10px 0 6px; font-size: 21px; }
+    .info p { margin: 0 0 12px; color: #cfd3de; font-size: 14px; line-height: 1.45; }
+    .info a { font-size: 13px; font-weight: 800; color: var(--c); text-decoration: none; }
+    .flat { width: 128px; image-rendering: pixelated; display: block; margin: 100px auto 0; }
+  </style>
+</head>
+<body>
+<header>
+  <p>Aperçu · pas encore en jeu</p>
+  <h1>Les personnages de Blockoxia</h1>
+  <span>Fais tourner un personnage avec la souris. Chacun a son skin prêt à mettre sur un PNJ.</span>
+</header>
+<main class="grid" id="grid"></main>
+<script src="https://cdn.jsdelivr.net/npm/skinview3d@3.1.0/bundles/skinview3d.bundle.js"></script>
+<script>
+  var PERSOS = /*PERSOS*/;
+  var grid = document.getElementById("grid");
+  PERSOS.forEach(function (p, i) {
+    var card = document.createElement("article");
+    card.className = "card";
+    card.style.setProperty("--c", p.c);
+    card.innerHTML = '<div class="stage"></div><div class="info"><span class="role">' + p.role + '</span><h2>' + p.nom +
+      '</h2><p>' + p.texte + '</p><a download="' + p.id + '.png" href="' + p.data + '">Télécharger le skin</a></div>';
+    grid.appendChild(card);
+    var stage = card.querySelector(".stage");
+    try {
+      var canvas = document.createElement("canvas");
+      stage.appendChild(canvas);
+      var v = new skinview3d.SkinViewer({canvas: canvas, width: 260, height: 330, skin: p.data});
+      v.zoom = 0.82;
+      v.fov = 40;
+      v.autoRotate = true;
+      v.autoRotateSpeed = 0.6;
+      v.animation = new skinview3d.WalkingAnimation();
+      v.animation.speed = 0.55;
+      v.animation.progress = i * 0.7;
+      v.playerObject.rotation.y = -0.5 + i * 0.25;
+    } catch (e) {
+      stage.innerHTML = '<img class="flat" alt="" src="' + p.data + '">';
+    }
+  });
+</script>
+</body>
+</html>

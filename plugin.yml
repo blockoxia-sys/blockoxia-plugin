@@ -128,7 +128,18 @@ commands:
     usage: /prisonadmin
     permission: blockoxia.prison.admin
     aliases: [padmin]
+  vote:
+    description: "Voter pour le serveur : les liens des sites, tes votes du mois, la vote party (/vote top)"
+    usage: /vote [top]
+    aliases: [votes, voter]
+  voteadmin:
+    description: "Votes (staff) : /voteadmin test <joueur> envoie un faux vote"
+    usage: /voteadmin test <joueur> [site]
+    permission: blockoxia.vote.admin
 permissions:
+  blockoxia.vote.admin:
+    description: "Envoyer un faux vote pour tester les recompenses (staff)"
+    default: op
   blockoxia.prison.admin:
     description: "Gerer la Prison : mines, argent et rang des joueurs, construire dans le monde prison en creatif"
     default: op

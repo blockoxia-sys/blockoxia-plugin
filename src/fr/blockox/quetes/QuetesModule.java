@@ -72,6 +72,7 @@ public final class QuetesModule implements Listener, CommandExecutor {
     private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
     private static final int GOLD = 0xFFB320, GRAY = 0x9A9AA8, WHITE = 0xF2F2F6, GREEN = 0x6FE07A, VIOLET = 0xB9A6FF;
     private static final UUID GUIDE_SKIN = UUID.fromString("5e0b5f7c-1c3a-4c5e-9a10-0000000000e9");
+    private static final float GUIDE_REST_YAW = 180f;
 
     private record Quest(String id, String type, String world, Set<Material> blocks, int goal, long gems, Material icon,
                          String text) {
@@ -96,6 +97,7 @@ public final class QuetesModule implements Listener, CommandExecutor {
     private final File settingsFile;
     private final File dataFile;
     private final NamespacedKey guideKey;
+    private final NamespacedKey guideBagKey;
     private final Map<String, Quest> pool = new LinkedHashMap<>();
     private final List<Long> streakBonus = new ArrayList<>();
     private final Map<UUID, Day> days = new HashMap<>();
@@ -104,6 +106,7 @@ public final class QuetesModule implements Listener, CommandExecutor {
     private String guideWorld;
     private double guideX, guideY, guideZ;
     private Mannequin guide;
+    private org.bukkit.entity.ItemDisplay guideBag;      // son sac a dos (02/12)
     private boolean dirty;
 
     public QuetesModule(JavaPlugin plugin, GemsModule gems) {
@@ -112,6 +115,7 @@ public final class QuetesModule implements Listener, CommandExecutor {
         this.settingsFile = new File(plugin.getDataFolder(), "quetes.yml");
         this.dataFile = new File(plugin.getDataFolder(), "quetes-joueurs.yml");
         this.guideKey = new NamespacedKey(plugin, "guide");
+        this.guideBagKey = new NamespacedKey(plugin, "guide_sac");
     }
 
     public void enable() {
@@ -470,10 +474,13 @@ public final class QuetesModule implements Listener, CommandExecutor {
             plugin.getLogger().warning("Quetes : pas de place pour le Guide (quetes.yml, guide : monde " + guideWorld + ")");
             return;
         }
-        Location guideAt = new Location(w, guideX + 0.5, guideY, guideZ + 0.5);
+        // tourne vers le NORD (yaw 180) : vers le spawn du hub, d'ou arrivent les joueurs (Meox, 02/12 : les PNJ
+        // tournaient le dos aux joueurs)
+        Location guideAt = new Location(w, guideX + 0.5, guideY, guideZ + 0.5, GUIDE_REST_YAW, 0f);
         w.addPluginChunkTicket(guideAt.getBlockX() >> 4, guideAt.getBlockZ() >> 4, plugin);
         for (Entity old : w.getChunkAt(guideAt.getBlockX() >> 4, guideAt.getBlockZ() >> 4).getEntities()) {
-            if (old.getPersistentDataContainer().has(guideKey, PersistentDataType.BYTE)) {
+            if (old.getPersistentDataContainer().has(guideKey, PersistentDataType.BYTE)
+                    || old.getPersistentDataContainer().has(guideBagKey, PersistentDataType.STRING)) {
                 old.remove();
             }
         }
@@ -483,16 +490,19 @@ public final class QuetesModule implements Listener, CommandExecutor {
             m.setSilent(true);
             m.setImmovable(true);
             m.setRemoveWhenFarAway(false);
-            m.setProfile(ResolvableProfile.resolvableProfile().uuid(GUIDE_SKIN).build());
+            m.setProfile(fr.blockox.hub.PnjTenue.profile(GUIDE_SKIN, "guide"));        // Leon (outils/personnages)
             m.customName(text("LE GUIDE", GOLD).decorate(TextDecoration.BOLD));
             m.setCustomNameVisible(true);
-            m.setDescription(text("▸ Clic : tes quêtes du jour", GRAY));
+            m.setDescription(text("Léon · ", WHITE).append(text("Clic : tes quêtes du jour", GRAY)));
             m.getEquipment().setItemInMainHand(new ItemStack(Material.WRITABLE_BOOK));
             m.getPersistentDataContainer().set(guideKey, PersistentDataType.BYTE, (byte) 1);
         });
+        guide.setBodyYaw(GUIDE_REST_YAW);
+        // son gros sac a dos d'aventurier, dans le dos (Meox, 02/12) ; meme marque : retire avec lui au redemarrage
+        guideBag = fr.blockox.hub.PnjTenue.backpack(guide, guideBagKey, "sac");
     }
 
-    /** Le Guide tourne la tete vers le joueur le plus proche (a moins de 10 blocs). */
+    /** Le Guide tourne la tete vers le joueur le plus proche (a moins de 10 blocs), sinon regarde le spawn. */
     private void guideLooks() {
         if (guide == null || !guide.isValid()) {
             return;
@@ -510,9 +520,15 @@ public final class QuetesModule implements Listener, CommandExecutor {
             Location e = near.getEyeLocation();
             Location me = guide.getEyeLocation();
             double dx = e.getX() - me.getX(), dy = e.getY() - me.getY(), dz = e.getZ() - me.getZ();
-            guide.setRotation((float) Math.toDegrees(Math.atan2(-dx, dz)),
-                    (float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
+            float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+            guide.setRotation(yaw, (float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
+            guide.setBodyYaw(yaw);                          // le corps suit la tete (sinon il reste de travers)
+        } else if (Math.abs(guide.getLocation().getYaw() - GUIDE_REST_YAW) > 0.5f
+                || Math.abs(guide.getBodyYaw() - GUIDE_REST_YAW) > 0.5f) {
+            guide.setRotation(GUIDE_REST_YAW, 0f);          // personne autour : il revient face au spawn
+            guide.setBodyYaw(GUIDE_REST_YAW);
         }
+        fr.blockox.hub.PnjTenue.follow(guideBag, guide);    // le sac suit le corps
     }
 
     private boolean isGuide(Entity e) {

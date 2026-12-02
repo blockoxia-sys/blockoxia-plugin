@@ -498,10 +498,15 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
         Location c = d.getLocation();
         StringBuilder done = new StringBuilder();
         int r = (int) Math.ceil(2.5 * deco.scale()) + 1;
+        // en hauteur : jusqu'en haut de la plus haute boite (le grand pilier fait 22 blocs, 02/12)
+        int up = r;
+        for (double[] b : deco.boxes()) {
+            up = Math.max(up, (int) Math.ceil(Math.max(b[1], b[4]) / 16 * deco.scale()) + 1);
+        }
         if (!deco.boxes().isEmpty()) {
             for (int dx = -r; dx <= r; dx++) {
                 for (int dz = -r; dz <= r; dz++) {
-                    for (int dy = -r; dy <= r; dy++) {
+                    for (int dy = -r; dy <= up; dy++) {
                         Block block = c.getWorld().getBlockAt(c.getBlockX() + dx, c.getBlockY() + dy, c.getBlockZ() + dz);
                         double[] m = toModel(c, block.getX() + 0.5, block.getY() + 0.5, block.getZ() + 0.5, deco.scale());
                         boolean in = false;
@@ -601,6 +606,7 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             Map.entry("chaine_lanterne", "Chaîne et lanterne (pend)"), Map.entry("lianes_pont", "Lianes (pendent)"),
             Map.entry("guirlande", "Guirlande de fanions"), Map.entry("guirlande_large", "Guirlande (grande)"),
             Map.entry("rambarde_corde", "Rambarde en corde"), Map.entry("cristal_rouge", "Cristal d'émeraude rouge"),
+            Map.entry("grand_pilier", "Grand pilier (arche, 22 blocs)"),
             Map.entry("coffre_commun", "Coffre commun"), Map.entry("coffre_rare", "Coffre rare"),
             Map.entry("coffre_legendaire", "Coffre légendaire"), Map.entry("coffre_peu_commun", "Coffre peu commun"),
             Map.entry("coffre_epique", "Coffre épique"), Map.entry("coffre_mythique", "Coffre mythique"),
@@ -1212,6 +1218,28 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                   - {modele: guirlande, animation: balance, axe: x, pivot: [8, 22, 8], amplitude: 6, periode: 2.5}
               rambarde_corde:
                 boite: [-16, 0, 6, 32, 16, 10]
+              # le GRAND PILIER de l'arche du temple (02/12) : 14 morceaux (Blockoxia_Pack/modeles_deco/grand_pilier.py),
+              # le feuillage et les lianes se balancent ; le bras courbe part vers la droite du modele
+              grand_pilier:
+                hauteur-centre: 1.5
+                boite: [-6, -16, -6, 22, 345, 22]
+                particules: {type: TINTED_LEAVES, couleur: [110, 150, 70], zone: [-16, 321, -16, 80, 359, 32], par-seconde: 1.2}
+                lumiere: [[41.3, 301.6, 8.2], [55.3, 316.2, 9.0], [57.3, 314.4, 2.7], [57.3, 318.8, 7.2]]
+                parties:
+                  - {modele: grand_pilier_fixe_0, decalage: [0, 0, 0]}
+                  - {modele: grand_pilier_fixe_1, decalage: [0, 3, 0]}
+                  - {modele: grand_pilier_fixe_2, decalage: [0, 6, 0]}
+                  - {modele: grand_pilier_fixe_3, decalage: [0, 9, 0]}
+                  - {modele: grand_pilier_fixe_4, decalage: [0, 12, 0]}
+                  - {modele: grand_pilier_fixe_5, decalage: [0, 15, 0]}
+                  - {modele: grand_pilier_fixe_6, decalage: [0, 18, 0]}
+                  - {modele: grand_pilier_fixe_7, decalage: [-3, 18, 0]}
+                  - {modele: grand_pilier_fixe_8, decalage: [0, 21, 0]}
+                  - {modele: grand_pilier_fixe_9, decalage: [-3, 21, 0]}
+                  - {modele: grand_pilier_feuilles_0, decalage: [0, 21, 0], animation: balance, axe: z, pivot: [8.0, 9.0, 8.0], amplitude: 1.5, periode: 5}
+                  - {modele: grand_pilier_feuilles_1, decalage: [-3, 21, 0], animation: balance, axe: z, pivot: [-40.0, 9.0, 8.0], amplitude: 1.5, periode: 5}
+                  - {modele: grand_pilier_lianes_0, decalage: [-3, 18, 0], animation: balance, axe: z, pivot: [6.8, 37.0, 8.0], amplitude: 2.5, periode: 3.5}
+                  - {modele: grand_pilier_lianes_1, decalage: [-3, 21, 0], animation: balance, axe: z, pivot: [6.8, -11.0, 8.0], amplitude: 2.5, periode: 3.5}
               cristal_rouge:
                 boite: [3, 0, 3, 13, 16, 13]
                 lumiere: [[8, 8, 8]]

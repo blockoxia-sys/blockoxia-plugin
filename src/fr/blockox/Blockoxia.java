@@ -31,6 +31,7 @@ public final class Blockoxia extends JavaPlugin {
     private QuetesModule quetes;
     private NiveauxModule niveaux;
     private PrisonModule prison;
+    private fr.blockox.vote.VoteModule vote;
 
     @Override
     public void onEnable() {
@@ -58,6 +59,8 @@ public final class Blockoxia extends JavaPlugin {
         new HubPad(this).enable();
         new HubExplosions(this).enable();
         new HubNpcs(this, gems).enable();
+        new fr.blockox.hub.ReglesMondes(this).enable();   // la barre de localisation coupee partout (02/12)
+        new fr.blockox.hub.HubInventaire(this).enable();  // les objets du hub ne se dupliquent plus (02/12)
         // modules tout neufs (01/12) : s'ils plantent au demarrage, ils ne doivent pas eteindre le reste du plugin
         try {
             niveaux = new NiveauxModule(this, gems);
@@ -73,6 +76,14 @@ public final class Blockoxia extends JavaPlugin {
         } catch (RuntimeException e) {
             quetes = null;
             getLogger().severe("Quetes du jour : le module n'a pas demarre : " + e);
+        }
+        // les votes (02/12) : recoit les votes des sites de classement (NuVotifier), recompense, compte, vote party
+        try {
+            vote = new fr.blockox.vote.VoteModule(this);
+            vote.enable();
+        } catch (RuntimeException e) {
+            vote = null;
+            getLogger().severe("Votes : le module n'a pas demarre : " + e);
         }
         // la Prison (Matheo, 01/12) : module tout neuf, meme protection
         try {
@@ -97,6 +108,9 @@ public final class Blockoxia extends JavaPlugin {
         }
         if (prison != null) {
             prison.disable();
+        }
+        if (vote != null) {
+            vote.disable();
         }
     }
 
