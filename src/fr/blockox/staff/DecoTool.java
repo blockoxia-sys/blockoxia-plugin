@@ -618,6 +618,7 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             Map.entry("rampe_escalier_gauche", "Rampe d'escalier, à gauche (clic sur une marche)"),
             Map.entry("rampe_escalier_droite", "Rampe d'escalier, à droite (clic sur une marche)"),
             Map.entry("balustrade", "Balustrade"), Map.entry("balustrade_poteau", "Poteau de balustrade"),
+            Map.entry("balustrade_angle", "Balustrade : angle"), Map.entry("balustrade_pilier", "Balustrade : pilier plat"),
             Map.entry("socle_mur", "Socle de mur (clic sur le mur)"), Map.entry("corniche", "Corniche (clic sur le mur)"),
             Map.entry("pilastre_mur", "Pilastre (clic sur le mur)"), Map.entry("console_mur", "Console de balcon (clic sur le mur)"),
             Map.entry("contrefort", "Contrefort (clic sur le mur)"), Map.entry("lanterne_murale", "Lanterne murale (clic sur le mur)"),
@@ -1298,6 +1299,10 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                 boite: [0, 0, 6, 16, 16, 10]
               balustrade_poteau:
                 boite: [4, 0, 4, 12, 20, 12]
+              balustrade_angle:
+                boites: [[0, 0, 5, 11.5, 16, 11.5], [5, 0, 5, 11.5, 16, 16]]
+              balustrade_pilier:
+                boite: [4, 0, 4, 12, 16, 12]
               # les pieces murales : le dos contre le mur, on clique le mur
               socle_mur:
                 hauteur-centre: 0.5
