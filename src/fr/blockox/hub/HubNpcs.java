@@ -226,9 +226,10 @@ public final class HubNpcs implements Listener {
                         .append(text(Site.NAME, GOLD).clickEvent(ClickEvent.openUrl(Site.URL))));
             }
             case "prison" -> {
+                // (02/12 : la Prison est installee) : le PNJ lance /prison, qui fait entrer les testeurs et les devs, et
+                // repond "bientot" aux autres tant qu'elle est fermee (prison.yml, ouverte: false)
                 p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, 0.8f);
-                p.sendMessage(text("La Prison arrive bientôt ! ", RED).append(text("Suis les nouveautés sur ", GRAY))
-                        .append(text(Site.NAME, GOLD).clickEvent(ClickEvent.openUrl(Site.URL))));
+                p.performCommand("prison");
             }
             default -> {
                 p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.6f);

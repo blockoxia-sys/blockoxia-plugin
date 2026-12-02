@@ -74,9 +74,18 @@ public final class ModesMenu implements CommandExecutor {
         cards.append(Glyphs.modeCards());
         ActionButton survie = play("SURVIE", 0x6BE38A, "survie", count("survie"), "La vraie survie, entre potes.");
         ActionButton creatif = play("CRÉATIF", 0xB9A6FF, "creatif", count("creatif"), "Ta parcelle, sans limite. Tu reviens là où tu étais.");
+        // (02/12) : le bouton lance /prison : les testeurs et les devs y entrent, les autres lisent "bientot"
         ActionButton prison = ActionButton.builder(text("BIENTÔT", GRAY))
                 .tooltip(text("Mine, vends, monte de rang : la Prison arrive bientôt.", WHITE))
                 .width(CARD_WIDTH)
+                .action(DialogAction.customClick((response, audience) -> {
+                    if (audience instanceof Player p) {
+                        Bukkit.getScheduler().runTask(plugin, () -> {
+                            p.closeDialog();
+                            p.performCommand("prison");
+                        });
+                    }
+                }, ClickCallback.Options.builder().uses(1).lifetime(Duration.ofMinutes(10)).build()))
                 .build();
         DialogBase base = DialogBase.builder(text("CHOISIS TON MODE", GOLD).decorate(TextDecoration.BOLD))
                 .canCloseWithEscape(true)
