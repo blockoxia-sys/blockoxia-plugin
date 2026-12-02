@@ -127,6 +127,9 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             pdc.set(lightKey, PersistentDataType.INTEGER, 1);
         }
         Integer part = pdc.get(partKey, PersistentDataType.INTEGER);
+        if (part != null && part == 0) {
+            Bukkit.getScheduler().runTask(plugin, () -> completeParts(d));   // au tick suivant : pas pendant le chargement
+        }
         Integer version = pdc.get(versionKey, PersistentDataType.INTEGER);
         if (part == null || part != 0 || (version != null && version >= BLOCKS_VERSION)) {
             return;
@@ -170,7 +173,9 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             boolean changed = false;
             if (d != null) {
                 for (String k : d.getKeys(false)) {
-                    if (!yml.contains("decors." + k)) {
+                    // "rev" : quand un decor du code change (un nouveau modele, des morceaux en plus), on monte son
+                    // numero : l'ancien reglage du fichier est alors remplace une fois (sinon il gagnerait toujours)
+                    if (!yml.contains("decors." + k) || yml.getInt("decors." + k + ".rev", 0) < d.getInt(k + ".rev", 0)) {
                         yml.set("decors." + k, d.get(k));
                         changed = true;
                     }
@@ -361,42 +366,14 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
         Location at = new Location(feet.getWorld(), feet.getX() + 0.5, feet.getY() + deco.centerHeight(), feet.getZ() + 0.5,
                 yaw, 0);
         String group = UUID.randomUUID().toString();
+        // un modele prend la lumiere du bloc ou se trouve son centre : dans une marche, un sol ou sous un pont, ce
+        // bloc est plein, donc NOIR (Meox, 01/12). On lui donne la lumiere du bloc d'air ou on l'a pose (le ciel
+        // s'assombrit toujours la nuit : c'est le jeu qui le calcule). Un decor "lumineux" eclaire a fond (neon).
+        org.bukkit.entity.Display.Brightness light = deco.glowing()
+                ? new org.bukkit.entity.Display.Brightness(15, 15) : lightOf(feet, deco);
         ItemDisplay first = null;
         for (int i = 0; i < deco.parts().size(); i++) {
-            Part part = deco.parts().get(i);
-            ItemStack item = new ItemStack(Material.PAPER);
-            ItemMeta meta = item.getItemMeta();
-            meta.setItemModel(new NamespacedKey("blockoxia", part.model()));
-            item.setItemMeta(meta);
-            int index = i;
-            ItemDisplay d = feet.getWorld().spawn(at, ItemDisplay.class, e -> {   // p est null pour un plan
-                e.setItemStack(item);
-                e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
-                e.setViewRange((float) Math.max(2.0, 1.5 * deco.scale()));
-                double[] off = part.offset();
-                if (deco.scale() != 1.0 || off[0] != 0 || off[1] != 0 || off[2] != 0) {
-                    float s = (float) deco.scale();
-                    e.setTransformation(new Transformation(new Vector3f((float) off[0], (float) off[1], (float) off[2]),
-                            new Quaternionf(), new Vector3f(s, s, s), new Quaternionf()));
-                }
-                if (deco.glowing()) {
-                    e.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));   // eclaire a fond : effet neon
-                } else {
-                    // un modele prend la lumiere du bloc ou se trouve son centre : dans une marche, un sol ou sous un
-                    // pont, ce bloc est plein, donc NOIR (Meox, 01/12). On lui donne la lumiere du bloc d'air ou on
-                    // l'a pose (le ciel s'assombrit toujours la nuit : c'est le jeu qui le calcule).
-                    e.setBrightness(lightOf(feet, deco));
-                }
-                e.getPersistentDataContainer().set(lightKey, PersistentDataType.INTEGER, 1);
-                e.setPersistent(true);
-                PersistentDataContainer pdc = e.getPersistentDataContainer();
-                pdc.set(nameKey, PersistentDataType.STRING, deco.name());
-                pdc.set(partKey, PersistentDataType.INTEGER, index);
-                pdc.set(groupKey, PersistentDataType.STRING, group);
-                if (plan != null) {
-                    pdc.set(planKey, PersistentDataType.STRING, plan);
-                }
-            });
+            ItemDisplay d = spawnPart(at, deco, i, group, light, plan);   // p est null pour un plan
             if (first == null) {
                 first = d;
             }
@@ -404,6 +381,75 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
         placeBlocks(first, deco);
         if (p != null) {
             actionBar(p, msg("Décor « " + label(deco.name()) + " » posé", NamedTextColor.GREEN));
+        }
+    }
+
+    /** Un morceau d'un decor (tous les morceaux sont au meme endroit, decales par leur transformation). */
+    private ItemDisplay spawnPart(Location at, Deco deco, int index, String group, org.bukkit.entity.Display.Brightness light,
+                                  String plan) {
+        Part part = deco.parts().get(index);
+        ItemStack item = new ItemStack(Material.PAPER);
+        ItemMeta meta = item.getItemMeta();
+        meta.setItemModel(new NamespacedKey("blockoxia", part.model()));
+        item.setItemMeta(meta);
+        return at.getWorld().spawn(at, ItemDisplay.class, e -> {
+            e.setItemStack(item);
+            e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.NONE);
+            e.setViewRange((float) Math.max(2.0, 1.5 * deco.scale()));
+            double[] off = part.offset();
+            if (deco.scale() != 1.0 || off[0] != 0 || off[1] != 0 || off[2] != 0) {
+                float s = (float) deco.scale();
+                e.setTransformation(new Transformation(new Vector3f((float) off[0], (float) off[1], (float) off[2]),
+                        new Quaternionf(), new Vector3f(s, s, s), new Quaternionf()));
+            }
+            if (light != null) {
+                e.setBrightness(light);
+            }
+            e.getPersistentDataContainer().set(lightKey, PersistentDataType.INTEGER, 1);
+            e.setPersistent(true);
+            PersistentDataContainer pdc = e.getPersistentDataContainer();
+            pdc.set(nameKey, PersistentDataType.STRING, deco.name());
+            pdc.set(partKey, PersistentDataType.INTEGER, index);
+            pdc.set(groupKey, PersistentDataType.STRING, group);
+            if (plan != null) {
+                pdc.set(planKey, PersistentDataType.STRING, plan);
+            }
+        });
+    }
+
+    /** Un decor pose AVANT qu'il gagne des morceaux (les lampadaires du 02/12, passes de 3 a 5 blocs) : on ajoute les
+     * morceaux qui manquent et on refait ses barrieres et sa lumiere. Sinon il faudrait tous les retirer et reposer. */
+    private void completeParts(ItemDisplay first) {
+        if (!first.isValid() || !first.getChunk().isEntitiesLoaded()) {
+            return;                                       // le chunk est reparti : on verra au prochain chargement
+        }
+        PersistentDataContainer pdc = first.getPersistentDataContainer();
+        Deco deco = decos.get(pdc.get(nameKey, PersistentDataType.STRING));
+        String group = pdc.get(groupKey, PersistentDataType.STRING);
+        if (deco == null || group == null || deco.parts().size() <= 1) {
+            return;
+        }
+        boolean[] have = new boolean[deco.parts().size()];
+        have[0] = true;
+        for (Entity e : first.getNearbyEntities(1, 1, 1)) {
+            if (e instanceof ItemDisplay d && group.equals(d.getPersistentDataContainer().get(groupKey, PersistentDataType.STRING))) {
+                int i = partOf(d);
+                if (i >= 0 && i < have.length) {
+                    have[i] = true;
+                }
+            }
+        }
+        boolean added = false;
+        for (int i = 1; i < have.length; i++) {
+            if (!have[i]) {
+                spawnPart(first.getLocation(), deco, i, group, first.getBrightness(), pdc.get(planKey, PersistentDataType.STRING));
+                added = true;
+            }
+        }
+        if (added) {
+            clearBlocks(first);
+            placeBlocks(first, deco);
+            plugin.getLogger().info("Decor complete (morceaux ajoutes) : " + deco.name());
         }
     }
 
@@ -1082,6 +1128,7 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             # particules : des feuilles qui tombent (type : CHERRY_LEAVES, TINTED_LEAVES avec couleur, PALE_OAK_LEAVES...)
             #   dans la zone [x1, y1, z1, x2, y2, z2] du modele, "par-seconde" en moyenne.
             # lumiere : des blocs de lumiere invisibles, aux points du modele donnes.
+            # rev : un numero ; quand le code le monte, ce reglage est remplace par celui du code (une fois).
             # Apres un changement : redemarrer le serveur (jamais /reload).
             decors:
               marche:
@@ -1292,27 +1339,47 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
               plante_pot:
                 hauteur-centre: 0.5
                 boite: [2, 0, 2, 14, 16, 14]
-              # les 5 lampadaires peints (Meox, 02/12) : la flamme brille la nuit
+              # les 5 lampadaires peints (Meox, 02/12), en 2 morceaux (5 blocs) : la flamme brille la nuit
               reverbere_fer:
+                rev: 2
                 hauteur-centre: 1.5
-                boite: [5, -16, 5, 11, 30, 11]
-                lumiere: [[18.4, 9, 8]]
+                boite: [5, -16, 5, 11, 60, 11]
+                lumiere: [[18.4, 40, 8]]
+                parties:
+                  - {modele: reverbere_fer}
+                  - {modele: reverbere_fer_haut, decalage: [0, 3, 0]}
               lampadaire_bois:
+                rev: 2
                 hauteur-centre: 1.5
-                boite: [5, -16, 5, 11, 30, 11]
-                lumiere: [[-3.5, 13, 8], [19.5, 13, 8]]
+                boite: [5, -16, 5, 11, 60, 11]
+                lumiere: [[-3.5, 42, 8], [19.5, 42, 8]]
+                parties:
+                  - {modele: lampadaire_bois}
+                  - {modele: lampadaire_bois_haut, decalage: [0, 3, 0]}
               lampadaire_quartz:
+                rev: 2
                 hauteur-centre: 1.5
-                boite: [5, -16, 5, 11, 30, 11]
-                lumiere: [[8, 24, 8]]
+                boite: [5, -16, 5, 11, 64, 11]
+                lumiere: [[8, 56, 8]]
+                parties:
+                  - {modele: lampadaire_quartz}
+                  - {modele: lampadaire_quartz_haut, decalage: [0, 3, 0]}
               lampadaire_cuivre:
+                rev: 2
                 hauteur-centre: 1.5
-                boite: [5, -16, 5, 11, 30, 11]
-                lumiere: [[8, 24, 8]]
+                boite: [5, -16, 5, 11, 64, 11]
+                lumiere: [[8, 56, 8]]
+                parties:
+                  - {modele: lampadaire_cuivre}
+                  - {modele: lampadaire_cuivre_haut, decalage: [0, 3, 0]}
               lanterne_jardin:
+                rev: 2
                 hauteur-centre: 1.5
-                boite: [5, -16, 5, 11, 30, 11]
-                lumiere: [[8, 11, 8]]
+                boite: [5, -16, 5, 11, 41, 11]
+                lumiere: [[8, 28, 8]]
+                parties:
+                  - {modele: lanterne_jardin}
+                  - {modele: lanterne_jardin_haut, decalage: [0, 3, 0]}
               cristal_rouge:
                 boite: [3, 0, 3, 13, 16, 13]
                 lumiere: [[8, 8, 8]]
