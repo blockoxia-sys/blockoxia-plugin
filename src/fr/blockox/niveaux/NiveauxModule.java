@@ -310,6 +310,6 @@ public final class NiveauxModule implements Listener, CommandExecutor {
                 30: 300
                 50: 500
             # les mondes ou la barre d'XP montre le niveau Blockoxia (le debut du nom)
-            barre-dans-les-mondes: [hub]
+            barre-dans-les-mondes: [hub, prison]
             """;
 }
