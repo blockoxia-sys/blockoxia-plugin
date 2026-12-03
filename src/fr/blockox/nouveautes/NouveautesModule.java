@@ -1,10 +1,5 @@
 package fr.blockox.nouveautes;
 
-import io.papermc.paper.dialog.Dialog;
-import io.papermc.paper.registry.data.dialog.ActionButton;
-import io.papermc.paper.registry.data.dialog.DialogBase;
-import io.papermc.paper.registry.data.dialog.body.DialogBody;
-import io.papermc.paper.registry.data.dialog.type.DialogType;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -13,6 +8,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
@@ -29,33 +25,38 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /** LE PANNEAU DES NOUVEAUTES (Meox, 03/12 : "quand le joueur spawn, un panel custom qui dit les update du jeu, avec un
- * bouton D'ACCORD ! orange jaune or" ; maquette A choisie, puis un panneau de BOIS en relief et un bouton LISSE
- * comme JOUER du launcher). Une vraie fenetre du jeu (Dialog) que le pack habille : bande d'or en haut et en bas de
- * l'ecran, chaines, ruban rouge NOUVEAUTES, panneau de bois, plaques gravees, bouton or lisse. Elle s'ouvre a l'arrivee,
- * UNE fois par version (nouveautes.yml : changer "version" la remontre a tout le monde) ; /nouveautes la rouvre.
- * Le texte vient de nouveautes.yml (pas besoin de refaire le pack pour changer une nouveaute) ; les images et leurs
- * positions viennent du pack (Blockoxia_Pack/nouveautes_pack.py) : LES CODES ET LES MESURES SONT DES DEUX COTES. */
+ * bouton D'ACCORD ! orange jaune or" ; maquette A, puis un panneau de BOIS en relief et un bouton LISSE comme JOUER du
+ * launcher ; puis "mets le panel au MILIEU et le bouton juste en dessous").
+ * Un MENU (coffre de 3 rangees) : le jeu le centre sur tous les ecrans, la ou une fenetre de dialogue reste collee en
+ * haut. Son TITRE dessine tout (le pack : Blockoxia_Pack/nouveautes_pack.py) : le panneau de bois, le bouton or, et le
+ * vrai texte de nouveautes.yml, chaque ligne dans sa police (descendue pile sur sa plaque). Un clic n'importe ou, ou
+ * Echap, ferme. Au hub, l'inventaire du joueur (les objets du hub) est mis de cote le temps du menu : le jeu dessine
+ * les objets PAR-DESSUS le titre. Il s'ouvre a l'arrivee, une fois par version (nouveautes.yml : changer "version" le
+ * remontre a tous) ; /nouveautes le rouvre. LES CODES ET LES MESURES SONT DES DEUX COTES (plugin et pack). */
 public final class NouveautesModule implements Listener, CommandExecutor {
     private static final Key FONT = Key.key("blockoxia", "nouveautes");
-    private static final char PANEL = '', BAND_TOP = '', BAND_BOTTOM = '', BUTTON_OK = '';
-    private static final char ICONS = '', SPACE_NEG = '', SPACE_POS = '';
+    private static final char PANEL = '', BUTTON = '', ICONS = '';
+    private static final char SPACE_NEG = '', SPACE_POS = '';
     private static final List<String> ICON_NAMES = List.of("pioche", "epee", "panneau", "plume", "emeraude", "etoile",
             "carte", "diamant", "livre", "pinceau", "pousse", "cle", "gateau", "cloche", "lingot", "fusee", "etiquette",
             "totem", "boussole", "horloge", "xp", "pomme", "sac", "papier");
-    /** Au plus 4 nouveautes : au-dela, le corps de la fenetre ne tient plus a sa place (y 63) et le cadre se decale. */
     private static final int MAX = 4;
-    /** Chaque ligne est completee a 290 pixels : le jeu centre chaque ligne, donc des lignes egales gardent les icones
-     * en colonne (dans leurs cases, dessinees par le pack). Une icone + son ecart = 23 pixels. */
-    private static final int TEXT_W = 290, ICON_ADVANCE = 17, ICON_GAP = 6;
-    private static final int PANEL_W = 400, PANEL_CHUNK = 200, BAND_W = 240, BAND_CHUNKS = 8, BUTTON_W = 170;
-    private static final int BUTTON_IMG_W = 180, BUTTON_CHUNKS = 3;
-    /** La largeur "mesuree" du titre : le petit bouton "!" du jeu (rendu invisible par le pack) tombe a droite du ruban. */
-    private static final int TITLE_W = 410;
+    /** Les mesures du pack : le panneau (400 de large) commence 120 a gauche du titre ; le texte des plaques fait 290 de
+     * large (icone 17 + 6, puis le texte) ; le bouton (180 avec sa lueur) est centre sur le panneau. */
+    private static final int OX = -120, PANEL_W = 400, PANEL_CHUNK = 200, TEXT_W = 290, ICON_ADVANCE = 17, ICON_GAP = 6;
+    private static final int BUTTON_IMG_W = 180, BUTTON_CHUNKS = 3, BUTTON_CHUNK = 60;
+    private static final String WORLD_HUB = "hub";
     private static final TextColor TITLE = TextColor.color(0xFFD640), TEXT = TextColor.color(0xE1E1E8),
             DATE = TextColor.color(0xE2CEA0);
     /** La largeur des lettres de la police du jeu (lue dans le client 26.3 ; 6 pour toutes les autres, 4 pour l'espace). */
@@ -77,12 +78,24 @@ public final class NouveautesModule implements Listener, CommandExecutor {
     private record News(String icon, String title, String text) {
     }
 
+    /** Le menu des nouveautes (on le reconnait a ce porteur) et l'inventaire mis de cote pendant qu'il est ouvert. */
+    private static final class NewsHolder implements InventoryHolder {
+        private Inventory inventory;
+        private ItemStack[] saved;
+
+        @Override
+        public Inventory getInventory() {
+            return inventory;
+        }
+    }
+
     private final JavaPlugin plugin;
     private final NamespacedKey seenKey;
     private final File file;
     private String version = "";
     private String date = "";
     private final List<News> news = new ArrayList<>();
+    private final Map<UUID, NewsHolder> open = new HashMap<>();
 
     public NouveautesModule(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -155,94 +168,125 @@ public final class NouveautesModule implements Listener, CommandExecutor {
         return out.toString();
     }
 
-    private static Component glyphs(String s) {
-        return Component.text(s).font(FONT).color(NamedTextColor.WHITE).shadowColor(ShadowColor.none());
-    }
-
-    /** Une ligne d'images : on y pose des images a des x choisis (le "stylo" avance de la largeur + 1 a chaque image). */
+    /** Le titre du menu, un "stylo" qui avance : on pose des images, des deplacements et des bouts de texte. */
     private static final class Pen {
-        private final StringBuilder out = new StringBuilder();
+        private final TextComponent.Builder out = Component.text();
         private int x;
 
         Pen moveTo(int target) {
-            out.append(space(target - x));
-            x = target;
+            if (target != x) {
+                out.append(Component.text(space(target - x)).font(FONT));
+                x = target;
+            }
             return this;
         }
 
         Pen image(int at, char c, int w) {
             moveTo(at);
-            out.append(c);
+            out.append(Component.text(String.valueOf(c)).font(FONT).color(NamedTextColor.WHITE)
+                    .shadowColor(ShadowColor.none()));
             x += w + 1;
             return this;
         }
 
+        /** Un texte dans la police de la ligne k (0 : la date ; 1 + 2i : le titre de la plaque i ; 2 + 2i : son texte). */
+        Pen text(int at, int line, String s, TextColor color) {
+            moveTo(at);
+            out.append(Component.text(s).font(Key.key("blockoxia", "nouveautes_t" + line)).color(color)
+                    .shadowColor(ShadowColor.none()));
+            x += width(s);
+            return this;
+        }
+
+        Pen icon(int at, int line, int index) {
+            moveTo(at);
+            out.append(Component.text(String.valueOf((char) (ICONS + index))).font(Key.key("blockoxia", "nouveautes_t" + line))
+                    .color(NamedTextColor.WHITE).shadowColor(ShadowColor.none()));
+            x += ICON_ADVANCE;
+            return this;
+        }
+
         Component build() {
-            return glyphs(out.toString());
+            return out.build();
         }
     }
 
-    // ---------- la fenetre ----------
+    // ---------- le menu ----------
 
-    private Dialog build() {
+    private Component title() {
         int n = Math.max(1, news.size());
-        // le titre : le jeu l'ecrit a partir de (centre - (TITLE_W + 30) / 2) ; o = le centre de l'ecran pour le stylo
-        int o = (TITLE_W + 30) / 2;
-        Pen title = new Pen();
-        for (int i = 0; i < BAND_CHUNKS; i++) {
-            title.image(o - BAND_W * BAND_CHUNKS / 2 + BAND_W * i, BAND_TOP, BAND_W);
+        Pen pen = new Pen();
+        // les images d'abord (leur largeur est sure), le texte ensuite
+        pen.image(OX, (char) (PANEL + 2 * (n - 1)), PANEL_CHUNK).image(OX + PANEL_CHUNK, (char) (PANEL + 2 * (n - 1) + 1), PANEL_CHUNK);
+        int bx = OX + PANEL_W / 2 - BUTTON_IMG_W / 2;
+        for (int c = 0; c < BUTTON_CHUNKS; c++) {
+            pen.image(bx + BUTTON_CHUNK * c, (char) (BUTTON + 3 * (n - 1) + c), BUTTON_CHUNK);
         }
-        title.image(o - PANEL_W / 2, (char) (PANEL + 2 * (n - 1)), PANEL_CHUNK)
-                .image(o - PANEL_W / 2 + PANEL_CHUNK, (char) (PANEL + 2 * (n - 1) + 1), PANEL_CHUNK)
-                .moveTo(TITLE_W);
-        // le corps : la date (centree), une ligne vide, puis 2 lignes par nouveaute (icone + titre, puis le texte) et une
-        // ligne vide entre deux : les cartes du pack sont dessinees a ces lignes-la
-        TextComponent.Builder body = Component.text();
-        body.append(date.isBlank() ? glyphs(space(1)) : Component.text(fit(date, TEXT_W), DATE))
-                .append(Component.newline()).append(glyphs(space(1))).append(Component.newline());
+        if (!date.isBlank()) {
+            String d = fit(date, TEXT_W);
+            pen.text(OX + PANEL_W / 2 - width(d) / 2, 0, d, DATE);
+        }
+        int tx = OX + PANEL_W / 2 - TEXT_W / 2;
         for (int i = 0; i < news.size(); i++) {
             News e = news.get(i);
-            if (i > 0) {
-                body.append(Component.newline()).append(glyphs(space(1))).append(Component.newline());
-            }
             int ic = ICON_NAMES.indexOf(e.icon());
-            String t = fit(e.title(), TEXT_W - ICON_ADVANCE - ICON_GAP);
-            String s = fit(e.text(), TEXT_W - ICON_ADVANCE - ICON_GAP);
-            body.append(glyphs((ic >= 0 ? String.valueOf((char) (ICONS + ic)) : space(ICON_ADVANCE)) + space(ICON_GAP)))
-                    .append(Component.text(t, TITLE))
-                    .append(glyphs(space(TEXT_W - ICON_ADVANCE - ICON_GAP - width(t))))
-                    .append(Component.newline())
-                    .append(glyphs(space(ICON_ADVANCE + ICON_GAP)))
-                    .append(Component.text(s, TEXT))
-                    .append(glyphs(space(TEXT_W - ICON_ADVANCE - ICON_GAP - width(s))));
+            if (ic >= 0) {
+                pen.icon(tx, 1 + 2 * i, ic);
+            }
+            int at = tx + ICON_ADVANCE + ICON_GAP;
+            pen.text(at, 1 + 2 * i, fit(e.title(), TEXT_W - ICON_ADVANCE - ICON_GAP), TITLE);
+            pen.text(at, 2 + 2 * i, fit(e.text(), TEXT_W - ICON_ADVANCE - ICON_GAP), TEXT);
         }
-        // le bouton : un texte de largeur 0, centre sur le bouton ; il pose la bande du bas puis le bouton or
-        Pen button = new Pen();
-        for (int i = 0; i < BAND_CHUNKS; i++) {
-            button.image(-BAND_W * BAND_CHUNKS / 2 + BAND_W * i, BAND_BOTTOM, BAND_W);
-        }
-        // le bouton lisse (comme JOUER du launcher) : 180 de large avec sa lueur, en 3 morceaux de 60
-        for (int i = 0; i < BUTTON_CHUNKS; i++) {
-            button.image(-BUTTON_IMG_W / 2 + 60 * i, (char) (BUTTON_OK + i), 60);
-        }
-        button.moveTo(0);
-        DialogBase base = DialogBase.builder(title.build())
-                .externalTitle(Component.text("Nouveautés"))
-                .canCloseWithEscape(true)
-                .afterAction(DialogBase.DialogAfterAction.CLOSE)
-                .body(List.of(DialogBody.plainMessage(body.build(), TEXT_W + 20)))
-                .build();
-        return Dialog.create(b -> b.empty().base(base)
-                .type(DialogType.notice(ActionButton.builder(button.build()).width(BUTTON_W).build())));
+        return pen.build();
     }
 
     public void open(Player p) {
         if (news.isEmpty()) {
             return;
         }
-        p.showDialog(build());
+        NewsHolder holder = new NewsHolder();
+        holder.inventory = Bukkit.createInventory(holder, 27, title());
+        // au hub, l'inventaire ne contient que les objets du hub : on le met de cote le temps du menu (sinon ils se
+        // dessinent par-dessus le panneau) ; ailleurs, on n'y touche pas
+        if (p.getWorld().getName().equals(WORLD_HUB)) {
+            holder.saved = p.getInventory().getStorageContents().clone();
+            p.getInventory().setStorageContents(new ItemStack[holder.saved.length]);
+        }
+        open.put(p.getUniqueId(), holder);
+        p.openInventory(holder.inventory);
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.7f, 1.2f);
         p.getPersistentDataContainer().set(seenKey, PersistentDataType.STRING, version);
+    }
+
+    @EventHandler
+    public void onClick(InventoryClickEvent e) {
+        if (!(e.getInventory().getHolder() instanceof NewsHolder)) {
+            return;
+        }
+        e.setCancelled(true);
+        if (e.getWhoClicked() instanceof Player p) {
+            p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 1.2f);
+            Bukkit.getScheduler().runTask(plugin, () -> p.closeInventory());
+        }
+    }
+
+    @EventHandler
+    public void onDrag(InventoryDragEvent e) {
+        if (e.getInventory().getHolder() instanceof NewsHolder) {
+            e.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void onClose(InventoryCloseEvent e) {
+        if (!(e.getInventory().getHolder() instanceof NewsHolder holder) || !(e.getPlayer() instanceof Player p)) {
+            return;
+        }
+        open.remove(p.getUniqueId());
+        if (holder.saved != null) {
+            p.getInventory().setStorageContents(holder.saved);
+            holder.saved = null;
+        }
     }
 
     @EventHandler
@@ -251,9 +295,10 @@ public final class NouveautesModule implements Listener, CommandExecutor {
         if (version.equals(p.getPersistentDataContainer().get(seenKey, PersistentDataType.STRING))) {
             return;
         }
-        // 2 secondes : le joueur est pose au spawn et voit le hub avant que la fenetre s'ouvre
+        // 2 secondes : le joueur est pose au spawn et voit le hub avant que le panneau s'ouvre
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (p.isOnline()) {
+            // (pas par-dessus un autre menu deja ouvert)
+            if (p.isOnline() && p.getOpenInventory().getType() == org.bukkit.event.inventory.InventoryType.CRAFTING) {
                 open(p);
             }
         }, 40L);
@@ -273,9 +318,11 @@ public final class NouveautesModule implements Listener, CommandExecutor {
                 p.sendMessage(Component.text("Pas de nouveautés pour l'instant.", NamedTextColor.GRAY));
             }
         } else {
-            // depuis la console : on construit la fenetre pour verifier qu'elle est valable (sans joueur pour la voir)
-            build();
-            sender.sendMessage("Fenêtre des nouveautés OK : version " + version + ", " + news.size() + " nouveautés.");
+            // depuis la console : on construit le titre pour verifier qu'il est valable (sans joueur pour le voir)
+            Component t = title();
+            sender.sendMessage("Menu des nouveautés OK : version " + version + ", " + news.size() + " nouveautés, titre de "
+                    + net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(t).length()
+                    + " caractères.");
         }
         return true;
     }
@@ -283,10 +330,11 @@ public final class NouveautesModule implements Listener, CommandExecutor {
     private static final String DEFAULT_YML = """
             # LE PANNEAU DES NOUVEAUTES : il s'ouvre a l'arrivee, une fois par version. Changer "version" (par exemple
             # la date) le remontre a TOUS les joueurs. /nouveautes le rouvre ; /nouveautes recharger relit ce fichier.
-            # 4 nouveautes au plus. "date" : la ligne grise sous le titre. Titre et texte : courts (une ligne chacun, sinon ils sont coupes avec "...").
+            # 4 nouveautes au plus. "date" : la ligne sous le titre. Titre et texte : courts (une ligne chacun, sinon ils
+            # sont coupes avec "...").
             # Icones : pioche, epee, panneau, plume, emeraude, etoile, carte, diamant, livre, pinceau, pousse, cle,
             #          gateau, cloche, lingot, fusee, etiquette, totem, boussole, horloge, xp, pomme, sac, papier
-            version: "2026-12-03b"
+            version: "2026-12-03c"
             date: "Mise à jour du 3 décembre"
             nouveautes:
               - icone: pioche

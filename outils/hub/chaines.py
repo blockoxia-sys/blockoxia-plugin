@@ -6,8 +6,8 @@ l'exterieur et s'enfonce dans la MER DE NUAGES. Elle est faite de maillons geant
 enlaces : un sur deux est tourne d'un quart de tour autour de la chaine. Elle se balance doucement autour de la droite
 qui relie ses deux bouts (les accroches ne bougent pas, le ventre oscille).
 Lit la carte du hub (hubrender/hub.npy, faite par carte_hub.py sur une sauvegarde). Ecrit, pour la baguette (DecoTool) :
-  <serveur>/plugins/Blockoxia/decors/chaines_hub.yml  (un decor par chaine : ses maillons, places et tournes)
-  <serveur>/plugins/Blockoxia/plans/chaines_hub.yml   (ou les poser : /deco plan chaines_hub, ou "... retirer")
+  <serveur>/plugins/Blockoxia/decors/chaines_spawn.yml  (un decor par chaine : ses maillons, places et tournes)
+  <serveur>/plugins/Blockoxia/plans/chaines_spawn.yml   (ou les poser : /deco plan chaines_spawn, ou "... retirer")
 et l'apercu hubrender/apercu_chaines.png (vue de cote de chaque chaine, avec l'ile et les nuages).
 Usage : python chaines.py <dossier du serveur> [<autre dossier>...]"""
 import math
@@ -29,12 +29,14 @@ DEMI = 24 * ECHELLE / 16        # la moitie de la longueur d'un maillon
 # (03/12) : les iles ont bouge (variante B) : le village est en (-167, -44), l'ile chinoise en (172, -48). Les chaines
 # partent du cote du spawn (nord) mais filent vers l'EXTERIEUR (jamais sous l'ile du spawn) ; 3 de plus sous l'ile chinoise.
 CHAINES = [
-    ("chaine_hub_1", -167, -44, 205, 44),
-    ("chaine_hub_2", -167, -44, 240, 48),
-    ("chaine_hub_3", -167, -44, 275, 42),
-    ("chaine_hub_4", 172, -48, 335, 44),
-    ("chaine_hub_5", 172, -48, 300, 48),
-    ("chaine_hub_6", 172, -48, 265, 42),
+    # (03/12 apres-midi, Meox : "quand je spawn, je dois VOIR les chaines") : sur le flanc tourne vers le spawn, en
+    # eventail ; elles filent vers l'avant de la place, sans jamais passer sous l'ile du spawn ni sous l'ile centrale
+    ("chaine_spawn_1", -167, -44, 305, 50),
+    ("chaine_spawn_2", -167, -44, 322, 54),
+    ("chaine_spawn_3", -167, -44, 340, 50),
+    ("chaine_spawn_4", 172, -48, 236, 50),
+    ("chaine_spawn_5", 172, -48, 218, 54),
+    ("chaine_spawn_6", 172, -48, 200, 50),
 ]
 
 ids = np.load(R / "hubL.npy").astype(np.int32)
@@ -212,14 +214,14 @@ if __name__ == "__main__":
     apercu(chs)
     decors = "# Ecrit par outils/hub/chaines.py (ne pas modifier a la main : relancer l'outil)\ndecors:\n" + \
              "\n".join(yml(c) for c in chs) + "\n"
-    plan = "# Ecrit par outils/hub/chaines.py : /deco plan chaines_hub (ou /deco plan chaines_hub retirer)\nmonde: hub\ndecors:\n" + \
+    plan = "# Ecrit par outils/hub/chaines.py : /deco plan chaines_spawn (ou /deco plan chaines_spawn retirer)\nmonde: hub\ndecors:\n" + \
            "\n".join("  - [%s, %d, %d, %d, 0]" % (c["name"], *c["feet"]) for c in chs) + "\n"
     for srv in sys.argv[1:]:
         folder = Path(srv) / "plugins" / "Blockoxia"
         (folder / "decors").mkdir(exist_ok=True)
         (folder / "plans").mkdir(exist_ok=True)
-        (folder / "decors" / "chaines_hub.yml").write_text(decors, encoding="utf-8")
-        (folder / "plans" / "chaines_hub.yml").write_text(plan, encoding="utf-8")
+        (folder / "decors" / "chaines_spawn.yml").write_text(decors, encoding="utf-8")
+        (folder / "plans" / "chaines_spawn.yml").write_text(plan, encoding="utf-8")
         print("ecrit dans", folder)
     for c in chs:
         print(c["name"], "A", c["A"], "B", c["B"], len(c["links"]), "maillons, traverse :", c["hits"])

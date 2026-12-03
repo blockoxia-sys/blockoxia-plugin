@@ -66,7 +66,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  * toute la journee), valables dans les modes (Survie, Creatif...). Chaque quete finie rapporte des gemmes ; les 3
  * finies font monter la SERIE (des jours d'affilee), et le bonus grossit : on revient demain pour ne pas la perdre.
  * - Les quetes et les recompenses sont dans quetes.yml (ajouter une quete = quelques lignes, sans toucher au code).
- * - LE GUIDE : un mannequin devant le spawn du hub ; un clic ouvre la fenetre des quetes (/quetes aussi).
+ * - LE GUIDE : un mannequin devant le spawn du hub (Leon) ; un clic le fait parler (GuideModule) ; les quetes : /quetes.
  * - Regles de Mojang : les gemmes gagnees ici n'achetent que du cosmetique (comme la recompense du jour). */
 public final class QuetesModule implements Listener, CommandExecutor {
     private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
@@ -496,7 +496,7 @@ public final class QuetesModule implements Listener, CommandExecutor {
             m.setProfile(fr.blockox.hub.PnjTenue.profile(GUIDE_SKIN, "guide"));        // Leon (outils/personnages)
             m.customName(text("LE GUIDE", GOLD).decorate(TextDecoration.BOLD));
             m.setCustomNameVisible(true);
-            m.setDescription(text("Léon · ", WHITE).append(text("Clic : tes quêtes du jour", GRAY)));
+            m.setDescription(text("Léon · ", WHITE).append(text("Clic : je t'explique tout !", GRAY)));
             m.getEquipment().setItemInMainHand(new ItemStack(Material.WRITABLE_BOOK));
             m.getPersistentDataContainer().set(guideKey, PersistentDataType.BYTE, (byte) 1);
         });
@@ -538,23 +538,12 @@ public final class QuetesModule implements Listener, CommandExecutor {
         return e.getPersistentDataContainer().has(guideKey, PersistentDataType.BYTE);
     }
 
-    @EventHandler
-    public void onGuideClick(PlayerInteractEntityEvent e) {
-        if (isGuide(e.getRightClicked())) {
-            e.setCancelled(true);
-            if (e.getHand() == EquipmentSlot.HAND) {
-                open(e.getPlayer());
-            }
-        }
-    }
-
+    // (03/12) un clic sur Leon ne montre plus les quetes : il PARLE (fr.blockox.guide.GuideModule, une bulle comme
+    // Paladium) ; les quetes du jour restent sur /quetes. Ici, on l'empeche seulement d'etre frappe.
     @EventHandler
     public void onGuideHit(EntityDamageByEntityEvent e) {
         if (isGuide(e.getEntity())) {
             e.setCancelled(true);
-            if (e.getDamager() instanceof Player p) {
-                open(p);
-            }
         }
     }
 

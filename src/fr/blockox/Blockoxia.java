@@ -29,6 +29,7 @@ public final class Blockoxia extends JavaPlugin {
     private PlotsModule plots;
     private GradesModule grades;
     private QuetesModule quetes;
+    private fr.blockox.guide.GuideModule guide;
     private NiveauxModule niveaux;
     private PrisonModule prison;
     private fr.blockox.vote.VoteModule vote;
@@ -80,6 +81,8 @@ public final class Blockoxia extends JavaPlugin {
             quetes = null;
             getLogger().severe("Quetes du jour : le module n'a pas demarre : " + e);
         }
+        guide = new fr.blockox.guide.GuideModule(this);   // Leon parle dans une bulle (03/12)
+        guide.enable();
         // les votes (02/12) : recoit les votes des sites de classement (NuVotifier), recompense, compte, vote party
         try {
             vote = new fr.blockox.vote.VoteModule(this);
@@ -107,6 +110,9 @@ public final class Blockoxia extends JavaPlugin {
         }
         if (quetes != null) {
             quetes.disable();
+        }
+        if (guide != null) {
+            guide.disable();
         }
         if (niveaux != null) {
             niveaux.disable();
