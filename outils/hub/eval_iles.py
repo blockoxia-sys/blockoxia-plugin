@@ -3,8 +3,8 @@ import json, sys
 import numpy as np
 import vue_spawn as vs
 
-ids = np.load(vs.R / "hub.npy")
-names = (vs.R / "hub.names.txt").read_text(encoding="utf-8").split("\n")
+ids = np.load(vs.R / "hubL.npy")
+names = (vs.R / "hubL.names.txt").read_text(encoding="utf-8").split("\n")
 base = [vs.short(n) for n in names]
 see = np.array([b not in vs.SEE_THROUGH and b not in vs.CLOUD for b in base])
 moves = json.loads(sys.argv[1])

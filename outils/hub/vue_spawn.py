@@ -17,7 +17,7 @@ from vue_hub import COLORS, short
 
 HERE = Path(__file__).parent
 R = HERE.parent / "hubrender"
-X0, Z0 = -260, -230                               # l'origine du tableau hub.npy (y commence a 0)
+X0, Z0 = -340, -230                               # l origine du tableau hubL.npy (carte_large.py ; y commence a 0)
 JAR = zipfile.ZipFile(Path.home() / "AppData" / "Roaming" / ".minecraft" / "versions" / "26.3" / "26.3.jar")
 EYE = (0.5, 99.62, -143.5)                        # les yeux du joueur au point d'apparition
 CLOUD = ("white_wool", "snow_block")
@@ -26,8 +26,8 @@ SEE_THROUGH = ("air", "cave_air", "void_air", "light", "barrier", "structure_voi
 # les iles qu'on peut deplacer : une boite (x0, x1, z0, z1) et, si besoin, un cercle (cx, cz, rayon) qui la limite
 ILES = {
     "centrale": ((-75, 66, -64, 75), (-5, 0, 70)),
-    "village": ((-260, -130, -160, 0), None),
-    "chinoise": ((120, 240, -170, 10), None),
+    "village": ((-290, -130, -160, 0), None),
+    "chinoise": ((120, 300, -170, 10), None),
     "tour_ouest": ((-46, -22, -92, -62), None),
     "tour_est": ((22, 46, -92, -62), None),
 }
@@ -87,13 +87,18 @@ def move(ids, names, moves):
     wool = names.index("minecraft:white_wool")
     see = np.array([b not in SEE_THROUGH for b in base])
     new = ids.copy()
-    taken = {}
+    cloud_ids = [names.index("minecraft:%s" % c) for c in CLOUD if "minecraft:%s" % c in names]
     masks = {k: island_mask(ids, names, k) for k in moves}
     for k, m in masks.items():
-        ys = np.nonzero(m)[0]
-        # sous la mer de nuages (y < 60) : on rebouche avec du nuage ; au-dessus : de l'air
-        fill = np.where(np.arange(ids.shape[0])[:, None, None] < 60, wool, air)
-        new = np.where(m, np.broadcast_to(fill, ids.shape), new)
+        # le trou laisse par l'ile : de l'air ; mais DANS un nuage (au moins 2 voisins de nuage a l'horizontale), on
+        # rebouche avec du nuage (les racines de l'ile plongeaient dans la mer de nuages)
+        y, z, x = np.nonzero(m)
+        n_cloud = np.zeros(len(y), int)
+        for dz, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            zz = np.clip(z + dz, 0, ids.shape[1] - 1)
+            xx = np.clip(x + dx, 0, ids.shape[2] - 1)
+            n_cloud += np.isin(ids[y, zz, xx], cloud_ids)
+        new[y, z, x] = np.where(n_cloud >= 2, wool, air)
     overlaps = {}
     for k, m in masks.items():
         dx, dy, dz = moves[k]
@@ -170,8 +175,8 @@ PROPOSITION = {
 
 if __name__ == "__main__":
     import sys
-    ids = np.load(R / "hub.npy")
-    names = (R / "hub.names.txt").read_text(encoding="utf-8").split("\n")
+    ids = np.load(R / "hubL.npy")
+    names = (R / "hubL.names.txt").read_text(encoding="utf-8").split("\n")
     render(ids, names).save(R / "vue_spawn_actuel.png")
     moves = json.loads(sys.argv[1]) if len(sys.argv) > 1 else PROPOSITION
     new, overlaps = move(ids, names, moves)

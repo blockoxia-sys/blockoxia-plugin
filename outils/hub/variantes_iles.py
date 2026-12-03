@@ -4,8 +4,8 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 import vue_spawn as vs
 
-ids = np.load(vs.R / "hub.npy")
-names = (vs.R / "hub.names.txt").read_text(encoding="utf-8").split("\n")
+ids = np.load(vs.R / "hubL.npy")
+names = (vs.R / "hubL.names.txt").read_text(encoding="utf-8").split("\n")
 VAR = json.loads(open(sys.argv[1], encoding="utf-8").read())
 shots = [("actuel", vs.render(ids, names))]
 for nom, moves in VAR.items():
