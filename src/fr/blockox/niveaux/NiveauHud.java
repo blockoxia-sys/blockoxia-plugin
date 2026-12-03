@@ -64,7 +64,8 @@ public final class NiveauHud {
         tick++;
         long now = System.currentTimeMillis();
         for (Player p : Bukkit.getOnlinePlayers()) {
-            if (!niveaux.showsBar(p)) {
+            boolean survie = SurvieHud.applies(p);                  // en Survie : la barre d'XP bleue + la notre
+            if (!survie && !niveaux.showsBar(p)) {
                 continue;
             }
             Long until = PAUSED.get(p.getUniqueId());
@@ -75,13 +76,18 @@ public final class NiveauHud {
                 PAUSED.remove(p.getUniqueId());
             }
             long[] l = niveaux.progress(p.getUniqueId());
+            if (survie) {
+                p.sendActionBar(SurvieHud.bar(p.getLevel(), p.getExp(), (int) l[0], (double) l[1] / Math.max(1, l[2]),
+                        tick));
+                continue;
+            }
             int style = STYLE.getOrDefault(p.getUniqueId(), DEFAULT_STYLE);
             p.sendActionBar(bar((int) l[0], (double) l[1] / Math.max(1, l[2]), tick, style));
         }
     }
 
     /** Un decalage horizontal de "px" pixels (negatif : a gauche), avec les espaces du pack. */
-    private static String space(int px) {
+    static String space(int px) {
         StringBuilder sb = new StringBuilder();
         int base = px < 0 ? 0xF801 : 0xF811;
         int rest = Math.abs(px);
