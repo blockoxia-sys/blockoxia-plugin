@@ -686,7 +686,7 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             Map.entry("rambarde_corde", "Rambarde en corde"), Map.entry("cristal_rouge", "Cristal d'émeraude rouge"),
             Map.entry("grand_pilier", "Grand pilier (arche, 22 blocs)"),
             Map.entry("lierre_mur", "Lierre de mur"), Map.entry("lierre_pendant", "Lierre qui pend (sous un rebord)"), Map.entry("lierre_bloc", "Lierre autour d'un bloc"), Map.entry("buisson_azalee", "Buisson d'azalée fleuri"), Map.entry("buisson_automne", "Buisson d'automne"), Map.entry("buisson_cerisier", "Buisson de cerisier"), Map.entry("fougere", "Fougère"), Map.entry("touffe_fleurs", "Touffe de fleurs"), Map.entry("herbes_hautes", "Herbes hautes"), Map.entry("mousse_sol", "Tapis de mousse"), Map.entry("lianes_baies", "Lianes à baies (pendent)"), Map.entry("plante_pot", "Plante en pot"),
-            Map.entry("reverbere_fer", "Réverbère en fer forgé"), Map.entry("lampadaire_bois", "Lampadaire rustique (bois)"), Map.entry("lampadaire_quartz", "Lampadaire de quartz"), Map.entry("lampadaire_cuivre", "Lampadaire de cuivre"), Map.entry("lanterne_jardin", "Lanterne de jardin (pierre)"), Map.entry("panneau_spawn", "Panneau géant BLOCKOXIA (plan)"),
+            Map.entry("reverbere_fer", "Réverbère en fer forgé"), Map.entry("lampadaire_bois", "Lampadaire rustique (bois)"), Map.entry("lampadaire_quartz", "Lampadaire de quartz"), Map.entry("lampadaire_cuivre", "Lampadaire de cuivre"), Map.entry("lanterne_jardin", "Lanterne de jardin (pierre)"), Map.entry("panneau_spawn", "Panneau géant BLOCKOXIA (plan)"), Map.entry("enseigne_survie", "Enseigne Survie (plan)"), Map.entry("enseigne_creatif", "Enseigne Créatif (plan)"), Map.entry("enseigne_prison", "Enseigne Prison (plan)"), Map.entry("enseigne_faction", "Enseigne Faction (plan)"),
             Map.entry("coffre_commun", "Coffre commun"), Map.entry("coffre_rare", "Coffre rare"),
             Map.entry("coffre_legendaire", "Coffre légendaire"), Map.entry("coffre_peu_commun", "Coffre peu commun"),
             Map.entry("coffre_epique", "Coffre épique"), Map.entry("coffre_mythique", "Coffre mythique"),
@@ -1472,6 +1472,44 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                   - {modele: panneau_spawn_32, decalage: [12, 21, 0], animation: balance, axe: x, pivot: [200.0, 8.0, 8.0], amplitude: 2.5, periode: 4.5}
                   - {modele: panneau_spawn_33, decalage: [-12, 21, 0], animation: balance, axe: x, pivot: [-184.0, 8.0, 8.0], amplitude: 2.5, periode: 4.5}
                   - {modele: panneau_spawn_34, decalage: [-15, 21, 0], animation: balance, axe: x, pivot: [-232.0, 8.0, 8.0], amplitude: 2.5, periode: 4.5}
+              # les enseignes des modes, au-dessus du muret derriere chaque personnage (Meox, 02/12 : "il faut montrer
+              # GRAPHIQUEMENT au joueur ou aller") : l'icone du jeu + le nom, sur la couleur de sa laine ; elles flottent
+              enseigne_survie:
+                hauteur-centre: 0.5
+                parties:
+                  - {modele: enseigne_survie_0, decalage: [3, 0, 0], animation: flotte, amplitude: 2, periode: 4}
+                  - {modele: enseigne_survie_1, decalage: [0, 0, 0], animation: flotte, amplitude: 2, periode: 4}
+                  - {modele: enseigne_survie_2, decalage: [-3, 0, 0], animation: flotte, amplitude: 2, periode: 4}
+                  - {modele: enseigne_survie_3, decalage: [3, 3, 0], animation: flotte, amplitude: 2, periode: 4}
+                  - {modele: enseigne_survie_4, decalage: [0, 3, 0], animation: flotte, amplitude: 2, periode: 4}
+                  - {modele: enseigne_survie_5, decalage: [-3, 3, 0], animation: flotte, amplitude: 2, periode: 4}
+              enseigne_creatif:
+                hauteur-centre: 0.5
+                parties:
+                  - {modele: enseigne_creatif_0, decalage: [3, 0, 0], animation: flotte, amplitude: 2, periode: 4}
+                  - {modele: enseigne_creatif_1, decalage: [0, 0, 0], animation: flotte, amplitude: 2, periode: 4}
+                  - {modele: enseigne_creatif_2, decalage: [-3, 0, 0], animation: flotte, amplitude: 2, periode: 4}
+                  - {modele: enseigne_creatif_3, decalage: [3, 3, 0], animation: flotte, amplitude: 2, periode: 4}
+                  - {modele: enseigne_creatif_4, decalage: [0, 3, 0], animation: flotte, amplitude: 2, periode: 4}
+                  - {modele: enseigne_creatif_5, decalage: [-3, 3, 0], animation: flotte, amplitude: 2, periode: 4}
+              enseigne_prison:
+                hauteur-centre: 0.5
+                parties:
+                  - {modele: enseigne_prison_0, decalage: [3, 0, 0], animation: flotte, amplitude: 2, periode: 4}
+                  - {modele: enseigne_prison_1, decalage: [0, 0, 0], animation: flotte, amplitude: 2, periode: 4}
+                  - {modele: enseigne_prison_2, decalage: [-3, 0, 0], animation: flotte, amplitude: 2, periode: 4}
+                  - {modele: enseigne_prison_3, decalage: [3, 3, 0], animation: flotte, amplitude: 2, periode: 4}
+                  - {modele: enseigne_prison_4, decalage: [0, 3, 0], animation: flotte, amplitude: 2, periode: 4}
+                  - {modele: enseigne_prison_5, decalage: [-3, 3, 0], animation: flotte, amplitude: 2, periode: 4}
+              enseigne_faction:
+                hauteur-centre: 0.5
+                parties:
+                  - {modele: enseigne_faction_0, decalage: [3, 0, 0], animation: flotte, amplitude: 2, periode: 4}
+                  - {modele: enseigne_faction_1, decalage: [0, 0, 0], animation: flotte, amplitude: 2, periode: 4}
+                  - {modele: enseigne_faction_2, decalage: [-3, 0, 0], animation: flotte, amplitude: 2, periode: 4}
+                  - {modele: enseigne_faction_3, decalage: [3, 3, 0], animation: flotte, amplitude: 2, periode: 4}
+                  - {modele: enseigne_faction_4, decalage: [0, 3, 0], animation: flotte, amplitude: 2, periode: 4}
+                  - {modele: enseigne_faction_5, decalage: [-3, 3, 0], animation: flotte, amplitude: 2, periode: 4}
               cristal_rouge:
                 boite: [3, 0, 3, 13, 16, 13]
                 lumiere: [[8, 8, 8]]

@@ -63,6 +63,7 @@ public final class Blockoxia extends JavaPlugin {
         new fr.blockox.hub.ReglesMondes(this).enable();   // la barre de localisation coupee partout (02/12)
         new fr.blockox.hub.HubInventaire(this).enable();  // les objets du hub ne se dupliquent plus (02/12)
         new fr.blockox.hub.HubLimite(this).enable();      // l'ile du spawn : les autres iles sont du decor (02/12)
+        new fr.blockox.nouveautes.NouveautesModule(this).enable();   // le panneau des nouveautes a l'arrivee (03/12)
         // modules tout neufs (01/12) : s'ils plantent au demarrage, ils ne doivent pas eteindre le reste du plugin
         try {
             niveaux = new NiveauxModule(this, gems);

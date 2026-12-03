@@ -40,6 +40,10 @@ commands:
     usage: /cosmetique <nom|retirer>
     permission: blockoxia.cosmetics.test
     aliases: [cosmetiques, cosm]
+  nouveautes:
+    description: "Revoir le panneau des nouveautes du serveur (devs : /nouveautes recharger)"
+    usage: /nouveautes
+    aliases: [news, nouveaute, maj]
   vitrine:
     description: "Voir les 10 sacs de la Prison portes par des PNJ (devs) : /vitrine sacs, /vitrine retirer"
     usage: /vitrine <sacs|retirer>
