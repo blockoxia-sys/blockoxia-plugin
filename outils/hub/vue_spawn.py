@@ -112,8 +112,8 @@ def move(ids, names, moves):
     return new, overlaps
 
 
-def render(ids, names, size=(860, 360), vfov=80.0, yaw=0.0, pitch=8.0, far=330.0, step=0.35):
-    """La vue en perspective depuis EYE (yaw 0 = vers le sud, pitch > 0 = vers le haut)."""
+def render(ids, names, size=(860, 360), vfov=80.0, yaw=0.0, pitch=8.0, far=330.0, step=0.35, eye=EYE):
+    """La vue en perspective depuis eye (EYE : le spawn ; yaw 0 = vers le sud, pitch > 0 = vers le haut)."""
     pal = palette(names)
     base = [short(n) for n in names]
     see = np.array([b not in SEE_THROUGH for b in base])
@@ -133,7 +133,7 @@ def render(ids, names, size=(860, 360), vfov=80.0, yaw=0.0, pitch=8.0, far=330.0
     col = np.zeros((n, 3))
     hit = np.zeros(n, bool)
     t = np.full(n, 0.5)
-    prev = np.floor(np.array(EYE)[None] + d * 0.4).astype(int)
+    prev = np.floor(np.array(eye)[None] + d * 0.4).astype(int)
     Hh, L, Wd = ids.shape
     shade = np.ones(n)
     while True:
@@ -141,7 +141,7 @@ def render(ids, names, size=(860, 360), vfov=80.0, yaw=0.0, pitch=8.0, far=330.0
         if not alive.any():
             break
         idx = np.nonzero(alive)[0]
-        p = np.array(EYE)[None] + d[idx] * t[idx, None]
+        p = np.array(eye)[None] + d[idx] * t[idx, None]
         b = np.floor(p).astype(int)
         xi, yi, zi = b[:, 0] - X0, b[:, 1], b[:, 2] - Z0
         inside = (xi >= 0) & (xi < Wd) & (yi >= 0) & (yi < Hh) & (zi >= 0) & (zi < L)

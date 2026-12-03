@@ -19,21 +19,26 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = Path(__file__).parent
 R = HERE.parent / "hubrender"
-X0, Z0 = -260, -230
+X0, Z0 = -340, -230                # la carte LARGE (carte_large.py : hubL.npy)
 ECHELLE = 1.7                   # (Meox, 02/12 : "beaucoup plus grosses") : les maillons agrandis (x 1,7)
 PAS = 30 * ECHELLE / 16         # le pas entre deux maillons (blocs) : voir chaine_maillon.py
 DEMI = 24 * ECHELLE / 16        # la moitie de la longueur d'un maillon
 
 # les chaines : (nom, centre de l'ile x, z, angle en degres (0 = est, 90 = sud), portee dehors en blocs)
 # (Meox, 02/12 : "plus vers l'exterieur de l'ile") : accrochees sur le FLANC, pres du bord, et elles partent loin
+# (03/12) : les iles ont bouge (variante B) : le village est en (-167, -44), l'ile chinoise en (172, -48). Les chaines
+# partent du cote du spawn (nord) mais filent vers l'EXTERIEUR (jamais sous l'ile du spawn) ; 3 de plus sous l'ile chinoise.
 CHAINES = [
-    ("chaine_hub_1", -197, -74, 268, 44),
-    ("chaine_hub_2", -197, -74, 302, 48),
-    ("chaine_hub_3", -197, -74, 336, 42),
+    ("chaine_hub_1", -167, -44, 205, 44),
+    ("chaine_hub_2", -167, -44, 240, 48),
+    ("chaine_hub_3", -167, -44, 275, 42),
+    ("chaine_hub_4", 172, -48, 335, 44),
+    ("chaine_hub_5", 172, -48, 300, 48),
+    ("chaine_hub_6", 172, -48, 265, 42),
 ]
 
-ids = np.load(R / "hub.npy")
-names = (R / "hub.names.txt").read_text(encoding="utf-8").split("\n")
+ids = np.load(R / "hubL.npy").astype(np.int32)
+names = (R / "hubL.names.txt").read_text(encoding="utf-8").split("\n")
 base = [n.split("[")[0].replace("minecraft:", "") for n in names]
 cloud = np.isin(ids, [i for i, b in enumerate(base) if b in ("white_wool", "snow_block")])
 air = np.isin(ids, [i for i, b in enumerate(base) if b in ("air", "light", "barrier", "cave_air", "structure_void")])
@@ -110,12 +115,16 @@ def chaine(name, cx, cz, ang, portee):
     bx, bz = cx + (r0 + portee) * d[0], cz + (r0 + portee) * d[2]
     zi, xi = col(bx, bz)
     cy = ctop[zi, xi]
-    if cy < 0:                                    # pas de nuage juste la : le plus proche autour
+    if cy < 0:                                    # pas de nuage juste la : le plus proche autour (jusqu'a 30 blocs)
         best = None
-        for dz in range(-8, 9):
-            for dx in range(-8, 9):
+        for dz in range(-30, 31):
+            for dx in range(-30, 31):
+                if not (0 <= zi + dz < ctop.shape[0] and 0 <= xi + dx < ctop.shape[1]):
+                    continue
                 if ctop[zi + dz, xi + dx] >= 0 and (best is None or dx * dx + dz * dz < best[0]):
                     best = (dx * dx + dz * dz, dx, dz)
+        if best is None:
+            raise SystemExit("%s : aucun nuage a moins de 30 blocs du bout : changer l'angle ou la portee" % name)
         bx, bz, cy = bx + best[1], bz + best[2], ctop[zi + best[2], xi + best[1]]
     B = np.array([math.floor(bx) + 0.5, cy + 1 - 1.5, math.floor(bz) + 0.5])
     chord = np.linalg.norm(B - A)

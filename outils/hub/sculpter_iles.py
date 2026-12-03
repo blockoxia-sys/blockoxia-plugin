@@ -92,11 +92,12 @@ def sculpt(new, names, mask, name):
     bottom = np.where(foot, np.argmax(m, 0), H)
     deepest = int(bottom[foot].min())
     D = g - deepest
-    Rr = max(12.0, 0.45 * d.max())
+    Rr = max(14.0, 0.5 * d.max())
     t = np.clip(d / Rr, 0, 1)
     n1 = smooth_noise(L, W, 9, RNG)
-    # le profil du dessous : 3 blocs de roche au bord, puis un dome (arrondi) jusqu'au plus profond au centre
-    depth = 3 + (D - 3) * (1 - (1 - t) ** 2.2) + 3.5 * n1 * np.clip(t * 2, 0, 1)
+    # le profil du dessous : 2 blocs de roche au bord, puis une courbe en BOL qui plonge de plus en plus vite vers le
+    # centre (t^1,5) : le bord n'est plus un mur droit mais un ventre arrondi (Meox : "pas trop plat")
+    depth = 2 + (D - 2) * t ** 1.5 + 3.5 * n1 * np.clip(t * 2, 0, 1)
     target = np.where(foot, g - depth, H)
     # on ne touche pas aux colonnes de l'eau (la cascade) ni a leurs voisines
     wet = water[sub].any(0)
@@ -160,6 +161,22 @@ def sculpt(new, names, mask, name):
                 break
             sub[y, cz, cx] = vine_tip if i == ln - 1 else vine_plant
             vines += 1
+    # les RIDEAUX de lianes, comme avant (Meox les aimait) : du bord de l'ile, des lianes longues qui pendent dans le vide
+    # le long du ventre arrondi, avec des baies lumineuses ici et la
+    vine_berry = bid("cave_vines_plant[berries=true]")
+    curtains = 0
+    for (cz, cx) in np.argwhere(foot & (d <= 2.5) & ~wet & (RNG.random((L, W)) < 0.24)):
+        col = m[:, cz, cx]
+        if not col.any():
+            continue
+        by = int(np.argmax(col))
+        ln = int(6 + RNG.random() ** 0.7 * 20)
+        for i in range(ln):
+            y = by - 1 - i
+            if y < 1 or sub[y, cz, cx] != air:
+                break
+            sub[y, cz, cx] = vine_tip if i == ln - 1 else (vine_berry if RNG.random() < 0.12 else vine_plant)
+            curtains += 1
     # le bord du haut adouci : sur la rangee la plus au bord, l'herbe descend d'un bloc (seulement si rien n'est
     # construit dessus : de l'air ou une petite plante)
     rim = foot & (d <= 1)
@@ -176,7 +193,8 @@ def sculpt(new, names, mask, name):
             softened += 1
     new[y0:y1, z0:z1, x0:x1] = sub
     return {"ile": name, "sol": g, "profondeur": D, "rayon_dome": round(Rr), "roche_retiree": removed,
-            "stalactites": len(picks), "blocs_stalactites": drips, "lianes": vines, "bord_adouci": softened}
+            "stalactites": len(picks), "blocs_stalactites": drips, "lianes": vines, "rideaux": curtains,
+            "bord_adouci": softened}
 
 
 def shifted(m, d):
@@ -208,3 +226,20 @@ if __name__ == "__main__":
         sheet.paste(im, (0, i * 366))
         ImageDraw.Draw(sheet).text((10, i * 366 + 6), nom, font=f, fill=(255, 230, 80), stroke_width=2, stroke_fill=(0, 0, 0))
     sheet.save(R / "sculpt_vue_spawn.png")
+    # chaque ile de pres, vue d'en dessous (de cote, vers le spawn)
+    close = []
+    for k, mv in MOVES.items():
+        ys, zs, xs = np.nonzero(shifted(masks[k], mv))
+        cx, cz, gy = (xs.min() + xs.max()) / 2 + vs.X0, (zs.min() + zs.max()) / 2 + vs.Z0, 100 + mv[1]
+        ex, ez = cx + (0.5 - cx) * 0.45, cz + (-143.5 - cz) * 0.45
+        dx, dz = cx - ex, cz - ez
+        yaw = math.degrees(math.atan2(-dx, dz))
+        eye = (ex, gy - 28, ez)
+        for nom, arr in (("avant", moved), ("apres", new)):
+            close.append((k + " " + nom, vs.render(arr, names, size=(640, 360), vfov=70, yaw=yaw, pitch=22, eye=eye)))
+    sheet = Image.new("RGB", (1280, 366 * len(MOVES)), (20, 20, 26))
+    for i, (nom, im) in enumerate(close):
+        sheet.paste(im, ((i % 2) * 640, (i // 2) * 366))
+        ImageDraw.Draw(sheet).text(((i % 2) * 640 + 10, (i // 2) * 366 + 6), nom, font=f, fill=(255, 230, 80),
+                                   stroke_width=2, stroke_fill=(0, 0, 0))
+    sheet.save(R / "sculpt_iles_dessous.png")
