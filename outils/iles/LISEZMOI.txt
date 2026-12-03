@@ -1,0 +1,14 @@
+Iles volantes faites par Matheo sur son serveur de terraforming (WorldEdit + VoxelSniper), pretes a coller.
+
+ile_bonsai_cerisier.schem (Sponge v2, Paper 26.3) : une ile volante avec un bonsai geant en cerisier.
+- Taille : 115 x 136 x 117 blocs (largeur x hauteur x profondeur), 147 837 blocs, rien d'autre (pas de sol, pas d'entites).
+- Blocs : beton vert, quartz, terre cuite (dessus de l'ile), buches de sapin (tronc en S, branches, racines dessus et
+  dessous qui pendent), feuilles de cerisier en "persistent=true" (elles ne tombent jamais toutes seules), lianes de
+  blocs verts et lumieres (lanternes marines, grenouilles-lumiere) sous l'ile.
+- Point d'accroche : le PIED DU TRONC. L'ile descend de 54 blocs sous ce point et l'arbre monte de 81 blocs au-dessus.
+
+Coller (joueur en jeu, avec WorldEdit/FAWE) :
+1. Copier le fichier dans plugins/FastAsyncWorldEdit/schematics/ (ou plugins/WorldEdit/schematics/).
+2. Se placer la ou doit se trouver le pied de l'arbre (au moins 60 blocs au-dessus du sol, et de la place autour).
+3. //schem load ile_bonsai_cerisier  puis  //paste -a   (-a = ne colle pas l'air, rien autour n'est efface)
+   //undo annule.
