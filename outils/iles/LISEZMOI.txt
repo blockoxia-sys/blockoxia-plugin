@@ -16,3 +16,16 @@ Coller (joueur en jeu, avec WorldEdit/FAWE) :
 POSEE au hub le 03/12 (16:13) a la place de l'ancienne ile centrale (le grand cerisier) : tronc en (-4, 106, -20),
 par la console (FAWE : l'"Offset" du schematic reecrit, puis //paste -o -a). 4 bouts de racine retires (ils touchaient le
 pilier de la tour est). Sauvegarde d'avant : dossier temporaire de Claude, hub_dimensions_avant_bonsai_161218.
+
+ile_moulin.schem (Sponge v3, FAWE 2.16.3, Paper 26.3) : l'ile du VILLAGE du hub, en entier (pour que Matheo la retravaille).
+- Dessus : le moulin, les maisons a colombages, la cathedrale rose et or, le cerisier, les champs de ble et les bottes de
+  foin, la riviere et sa cascade. Dessous : la roche, les lianes, les chaines.
+- Taille : 136 x 119 x 134 blocs (largeur x hauteur x profondeur), 370 695 blocs. Pas d'entites, pas de blocs a donnees
+  (aucun panneau, coffre ou tete sur l'ile).
+- Prise au hub le 03/12 (21 h 54), boite du coin (-239, 68, -111) au coin (-104, 186, 22). Les chaines et la cascade sont
+  coupees en bas de la boite (y 68), juste au-dessus de la mer de nuages. Verifiee bloc par bloc avec une sauvegarde.
+
+Coller (joueur en jeu, avec WorldEdit/FAWE) :
+1. Copier le fichier dans plugins/FastAsyncWorldEdit/schematics/ (ou plugins/WorldEdit/schematics/).
+2. //schem load ile_moulin  puis  //paste -a  : le coin (x, y, z les plus petits) de l'ile arrive a tes pieds.
+   //paste -o -a  la remet EXACTEMENT a sa place au hub (ses coordonnees d'origine sont dans le fichier). //undo annule.
