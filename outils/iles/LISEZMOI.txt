@@ -12,3 +12,7 @@ Coller (joueur en jeu, avec WorldEdit/FAWE) :
 2. Se placer la ou doit se trouver le pied de l'arbre (au moins 60 blocs au-dessus du sol, et de la place autour).
 3. //schem load ile_bonsai_cerisier  puis  //paste -a   (-a = ne colle pas l'air, rien autour n'est efface)
    //undo annule.
+
+POSEE au hub le 03/12 (16:13) a la place de l'ancienne ile centrale (le grand cerisier) : tronc en (-4, 106, -20),
+par la console (FAWE : l'"Offset" du schematic reecrit, puis //paste -o -a). 4 bouts de racine retires (ils touchaient le
+pilier de la tour est). Sauvegarde d'avant : dossier temporaire de Claude, hub_dimensions_avant_bonsai_161218.
