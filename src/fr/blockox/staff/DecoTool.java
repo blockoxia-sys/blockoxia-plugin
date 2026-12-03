@@ -1514,22 +1514,23 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                 boite: [3, 0, 3, 13, 16, 13]
                 lumiere: [[8, 8, 8]]
                 particules: {type: END_ROD, zone: [4, 4, 4, 12, 18, 12], par-seconde: 0.8}
-              # les coffres de recompense
+              # les coffres de recompense (V2, 03/12 : massifs, gros cadre de metal, comme ceux de SkySword ;
+              # Blockoxia_Pack/modeles_deco/coffres_v2.py)
               coffre_commun:
-                boite: [0, 0, 2, 16, 13, 14]
+                boite: [-1, 0, 1, 17, 17, 15]
               coffre_peu_commun:
-                boite: [0, 0, 2, 16, 13, 14]
+                boite: [-1, 0, 1, 17, 17, 15]
               coffre_rare:
-                boite: [0, 0, 2, 16, 13, 14]
+                boite: [-1, 0, 1, 17, 17, 15]
               coffre_epique:
-                boite: [0, 0, 2, 16, 13, 14]
-                particules: {type: END_ROD, zone: [2, 10, 3, 14, 16, 13], par-seconde: 0.3}
+                boite: [-1, 0, 1, 17, 17, 15]
+                particules: {type: END_ROD, zone: [1, 12, 2, 15, 19, 14], par-seconde: 0.3}
               coffre_legendaire:
-                boite: [0, 0, 2, 16, 13, 14]
-                particules: {type: END_ROD, zone: [2, 10, 3, 14, 16, 13], par-seconde: 0.6}
+                boite: [-1, 0, 1, 17, 17, 15]
+                particules: {type: END_ROD, zone: [1, 12, 2, 15, 19, 14], par-seconde: 0.6}
               coffre_mythique:
-                boite: [0, 0, 2, 16, 13, 14]
-                particules: {type: END_ROD, zone: [2, 10, 3, 14, 16, 13], par-seconde: 1.2}
+                boite: [-1, 0, 1, 17, 17, 15]
+                particules: {type: END_ROD, zone: [1, 12, 2, 15, 19, 14], par-seconde: 1.2}
               # la lucky box : elle flotte, tourne, brille comme un neon (lumineux), et scintille. Elle se GAGNE en
               # jouant, jamais contre de l'argent reel (regles de Mojang).
               lucky_box:
