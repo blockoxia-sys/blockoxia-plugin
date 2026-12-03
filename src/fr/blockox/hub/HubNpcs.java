@@ -141,9 +141,9 @@ public final class HubNpcs implements Listener {
                 m.setImmovable(true);
                 m.setRemoveWhenFarAway(false);
                 m.setProfile(PnjTenue.profile(n.skin(), n.skinId()));
-                m.customName(text(n.title(), n.color()).decorate(TextDecoration.BOLD));
-                m.setCustomNameVisible(true);
-                m.setDescription(text(n.who() + " · ", WHITE).append(text(n.hint(), GRAY)));
+                // aucun texte flottant au-dessus (Meox, 03/12) : la banniere du podium dit deja le mode ; null cache
+                // aussi le « NPC » que le jeu ecrit sous un mannequin
+                m.setDescription(null);
                 m.getEquipment().setItemInMainHand(new ItemStack(n.hand()));
                 m.getPersistentDataContainer().set(key, PersistentDataType.STRING, n.id());
             });

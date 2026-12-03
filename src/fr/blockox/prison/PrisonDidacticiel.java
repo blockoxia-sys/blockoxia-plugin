@@ -120,9 +120,7 @@ final class PrisonDidacticiel implements Listener {
             m.setSilent(true);
             m.setImmovable(true);
             m.setRemoveWhenFarAway(false);
-            m.customName(t("LE DIRECTEUR CORINDON", RED).decorate(TextDecoration.BOLD));
-            m.setCustomNameVisible(true);
-            m.setDescription(t("▸ Clic : ton objectif", GRAY));
+            m.setDescription(null);                     // aucun texte flottant au-dessus (Meox, 03/12)
             m.getEquipment().setHelmet(new ItemStack(Material.IRON_HELMET));
             m.getEquipment().setItemInMainHand(new ItemStack(Material.BOOK));
             m.getPersistentDataContainer().set(cle, PersistentDataType.BYTE, (byte) 1);

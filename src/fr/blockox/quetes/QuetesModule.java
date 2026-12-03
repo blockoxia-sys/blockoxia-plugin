@@ -494,9 +494,7 @@ public final class QuetesModule implements Listener, CommandExecutor {
             m.setImmovable(true);
             m.setRemoveWhenFarAway(false);
             m.setProfile(fr.blockox.hub.PnjTenue.profile(GUIDE_SKIN, "guide"));        // Leon (outils/personnages)
-            m.customName(text("LE GUIDE", GOLD).decorate(TextDecoration.BOLD));
-            m.setCustomNameVisible(true);
-            m.setDescription(text("Léon · ", WHITE).append(text("Clic : je t'explique tout !", GRAY)));
+            m.setDescription(null);                     // aucun texte flottant au-dessus (Meox, 03/12)
             m.getEquipment().setItemInMainHand(new ItemStack(Material.WRITABLE_BOOK));
             m.getPersistentDataContainer().set(guideKey, PersistentDataType.BYTE, (byte) 1);
         });
