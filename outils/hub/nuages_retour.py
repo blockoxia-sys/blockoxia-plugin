@@ -15,7 +15,7 @@ import numpy as np
 
 R = Path(__file__).parent.parent / "hubrender"
 X0, Z0 = -340, -230
-MAX_LINES = 40000
+MAX_LINES = 8000                  # des petits morceaux : chacun charge peu de terrain (03/12 : 40 000 = trop large, rien pose)
 # les boites de depart de chaque etape (x0, x1, y0, y1, z0, z1), dans l'ordre des deplacements d'iles_live.py
 STEPS = []
 for (x0, x1, z0, z1, y0, y1), moves in [((-269, -134, -141, -8, 20, 200), [(0, 26, 0), (30, 0, 0), (0, 0, 30)]),
