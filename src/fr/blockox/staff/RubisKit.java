@@ -26,6 +26,7 @@ public final class RubisKit implements CommandExecutor {
     };
 
     private final JavaPlugin plugin;
+    private MarteauJesus jesus;
 
     public RubisKit(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -35,12 +36,18 @@ public final class RubisKit implements CommandExecutor {
         if (plugin.getCommand("rubis") != null) {
             plugin.getCommand("rubis").setExecutor(this);
         }
+        jesus = new MarteauJesus(plugin);   // /rubis jesus : le marteau des devs (03/12)
+        jesus.enable();
     }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player p)) {
             sender.sendMessage("Seul un joueur peut recevoir le set.");
+            return true;
+        }
+        if (args.length > 0 && args[0].equalsIgnoreCase("jesus")) {
+            jesus.give(p);
             return true;
         }
         for (String[] it : ITEMS) {

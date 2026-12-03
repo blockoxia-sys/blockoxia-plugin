@@ -182,6 +182,13 @@ public final class GradesModule implements Listener {
             team = board.registerNewTeam(g.teamName());
         }
         team.color(g.team);
+        // pas de collision entre joueurs (Meox, 03/12 : "ca evite les bugs" : on ne se pousse plus au spawn, sur les
+        // socles, dans les mines). Reglee sur les equipes des grades, sur chaque tableau : le serveur lit le tableau
+        // principal, le jeu du joueur lit le sien. Le reglage de Paper (enable-player-collisions) ne marcherait pas :
+        // il range les joueurs dans sa propre equipe, et un joueur n'a qu'une equipe par tableau.
+        if (team.getOption(Team.Option.COLLISION_RULE) != Team.OptionStatus.NEVER) {
+            team.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.NEVER);
+        }
         return team;
     }
 

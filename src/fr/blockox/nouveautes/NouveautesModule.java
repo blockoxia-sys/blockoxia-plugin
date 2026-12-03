@@ -34,8 +34,9 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 
 /** LE PANNEAU DES NOUVEAUTES (Meox, 03/12 : "quand le joueur spawn, un panel custom qui dit les update du jeu, avec un
- * bouton D'ACCORD ! orange jaune or" ; maquette A choisie). Une vraie fenetre du jeu (Dialog) que le pack habille :
- * bande d'or en haut et en bas de l'ecran, ruban rouge NOUVEAUTES, cadre de quartz, bouton or. Elle s'ouvre a l'arrivee,
+ * bouton D'ACCORD ! orange jaune or" ; maquette A choisie, puis un panneau de BOIS en relief et un bouton LISSE
+ * comme JOUER du launcher). Une vraie fenetre du jeu (Dialog) que le pack habille : bande d'or en haut et en bas de
+ * l'ecran, chaines, ruban rouge NOUVEAUTES, panneau de bois, plaques gravees, bouton or lisse. Elle s'ouvre a l'arrivee,
  * UNE fois par version (nouveautes.yml : changer "version" la remontre a tout le monde) ; /nouveautes la rouvre.
  * Le texte vient de nouveautes.yml (pas besoin de refaire le pack pour changer une nouveaute) ; les images et leurs
  * positions viennent du pack (Blockoxia_Pack/nouveautes_pack.py) : LES CODES ET LES MESURES SONT DES DEUX COTES. */
@@ -46,15 +47,17 @@ public final class NouveautesModule implements Listener, CommandExecutor {
     private static final List<String> ICON_NAMES = List.of("pioche", "epee", "panneau", "plume", "emeraude", "etoile",
             "carte", "diamant", "livre", "pinceau", "pousse", "cle", "gateau", "cloche", "lingot", "fusee", "etiquette",
             "totem", "boussole", "horloge", "xp", "pomme", "sac", "papier");
-    /** Au plus 5 nouveautes : au-dela, le corps de la fenetre ne tient plus a sa place (y 63) et le cadre se decale. */
-    private static final int MAX = 5;
-    /** Chaque ligne est completee a 260 pixels : le jeu centre chaque ligne, donc des lignes egales gardent les icones
-     * en colonne. Une icone + son ecart = 22 pixels. */
-    private static final int TEXT_W = 260, ICON_ADVANCE = 17, ICON_GAP = 5;
-    private static final int PANEL_W = 320, PANEL_CHUNK = 160, BAND_W = 240, BAND_CHUNKS = 8, BUTTON_W = 120;
-    /** La largeur "mesuree" du titre : le petit bouton "!" du jeu (a droite du titre) tombe a droite du ruban. */
-    private static final int TITLE_W = 350;
-    private static final TextColor TITLE = TextColor.color(0xFFFFFF), TEXT = TextColor.color(0xBEBEC8);
+    /** Au plus 4 nouveautes : au-dela, le corps de la fenetre ne tient plus a sa place (y 63) et le cadre se decale. */
+    private static final int MAX = 4;
+    /** Chaque ligne est completee a 290 pixels : le jeu centre chaque ligne, donc des lignes egales gardent les icones
+     * en colonne (dans leurs cases, dessinees par le pack). Une icone + son ecart = 23 pixels. */
+    private static final int TEXT_W = 290, ICON_ADVANCE = 17, ICON_GAP = 6;
+    private static final int PANEL_W = 400, PANEL_CHUNK = 200, BAND_W = 240, BAND_CHUNKS = 8, BUTTON_W = 170;
+    private static final int BUTTON_IMG_W = 180, BUTTON_CHUNKS = 3;
+    /** La largeur "mesuree" du titre : le petit bouton "!" du jeu (rendu invisible par le pack) tombe a droite du ruban. */
+    private static final int TITLE_W = 410;
+    private static final TextColor TITLE = TextColor.color(0xFFD640), TEXT = TextColor.color(0xE1E1E8),
+            DATE = TextColor.color(0xE2CEA0);
     /** La largeur des lettres de la police du jeu (lue dans le client 26.3 ; 6 pour toutes les autres, 4 pour l'espace). */
     private static final Map<Character, Integer> WIDTHS = new HashMap<>();
 
@@ -78,6 +81,7 @@ public final class NouveautesModule implements Listener, CommandExecutor {
     private final NamespacedKey seenKey;
     private final File file;
     private String version = "";
+    private String date = "";
     private final List<News> news = new ArrayList<>();
 
     public NouveautesModule(JavaPlugin plugin) {
@@ -105,6 +109,7 @@ public final class NouveautesModule implements Listener, CommandExecutor {
         }
         YamlConfiguration yml = YamlConfiguration.loadConfiguration(file);
         version = yml.getString("version", "");
+        date = yml.getString("date", "");
         news.clear();
         for (Map<?, ?> m : yml.getMapList("nouveautes")) {
             if (news.size() >= MAX) {
@@ -190,12 +195,15 @@ public final class NouveautesModule implements Listener, CommandExecutor {
         title.image(o - PANEL_W / 2, (char) (PANEL + 2 * (n - 1)), PANEL_CHUNK)
                 .image(o - PANEL_W / 2 + PANEL_CHUNK, (char) (PANEL + 2 * (n - 1) + 1), PANEL_CHUNK)
                 .moveTo(TITLE_W);
-        // le corps : 2 lignes par nouveaute (icone + titre, puis le texte), une ligne vide entre deux
+        // le corps : la date (centree), une ligne vide, puis 2 lignes par nouveaute (icone + titre, puis le texte) et une
+        // ligne vide entre deux : les cartes du pack sont dessinees a ces lignes-la
         TextComponent.Builder body = Component.text();
+        body.append(date.isBlank() ? glyphs(space(1)) : Component.text(fit(date, TEXT_W), DATE))
+                .append(Component.newline()).append(glyphs(space(1))).append(Component.newline());
         for (int i = 0; i < news.size(); i++) {
             News e = news.get(i);
             if (i > 0) {
-                body.append(Component.newline()).append(Component.newline());
+                body.append(Component.newline()).append(glyphs(space(1))).append(Component.newline());
             }
             int ic = ICON_NAMES.indexOf(e.icon());
             String t = fit(e.title(), TEXT_W - ICON_ADVANCE - ICON_GAP);
@@ -213,7 +221,11 @@ public final class NouveautesModule implements Listener, CommandExecutor {
         for (int i = 0; i < BAND_CHUNKS; i++) {
             button.image(-BAND_W * BAND_CHUNKS / 2 + BAND_W * i, BAND_BOTTOM, BAND_W);
         }
-        button.image(-BUTTON_W / 2, BUTTON_OK, BUTTON_W).moveTo(0);
+        // le bouton lisse (comme JOUER du launcher) : 180 de large avec sa lueur, en 3 morceaux de 60
+        for (int i = 0; i < BUTTON_CHUNKS; i++) {
+            button.image(-BUTTON_IMG_W / 2 + 60 * i, (char) (BUTTON_OK + i), 60);
+        }
+        button.moveTo(0);
         DialogBase base = DialogBase.builder(title.build())
                 .externalTitle(Component.text("Nouveautés"))
                 .canCloseWithEscape(true)
@@ -271,10 +283,11 @@ public final class NouveautesModule implements Listener, CommandExecutor {
     private static final String DEFAULT_YML = """
             # LE PANNEAU DES NOUVEAUTES : il s'ouvre a l'arrivee, une fois par version. Changer "version" (par exemple
             # la date) le remontre a TOUS les joueurs. /nouveautes le rouvre ; /nouveautes recharger relit ce fichier.
-            # 5 nouveautes au plus. Titre et texte : courts (une ligne chacun, sinon ils sont coupes avec "...").
+            # 4 nouveautes au plus. "date" : la ligne grise sous le titre. Titre et texte : courts (une ligne chacun, sinon ils sont coupes avec "...").
             # Icones : pioche, epee, panneau, plume, emeraude, etoile, carte, diamant, livre, pinceau, pousse, cle,
             #          gateau, cloche, lingot, fusee, etiquette, totem, boussole, horloge, xp, pomme, sac, papier
-            version: "2026-12-03"
+            version: "2026-12-03b"
+            date: "Mise à jour du 3 décembre"
             nouveautes:
               - icone: pioche
                 titre: "La Prison arrive bientôt !"

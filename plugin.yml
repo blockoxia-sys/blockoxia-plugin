@@ -54,8 +54,8 @@ commands:
     permission: blockoxia.dev.deco
     aliases: [decor, decors]
   rubis:
-    description: "Recevoir le set en emeraude rouge (test, devs)"
-    usage: /rubis
+    description: "Recevoir le set en emeraude rouge (test, devs) ; /rubis jesus : le Marteau de Jesus"
+    usage: /rubis [jesus]
     permission: blockoxia.dev.deco
   uitest:
     description: "Montrer ou l'on peut poser des cadres d'UI a l'ecran (test, devs)"
