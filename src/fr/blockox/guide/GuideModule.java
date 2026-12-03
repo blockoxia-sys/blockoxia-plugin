@@ -176,7 +176,10 @@ public final class GuideModule implements Listener {
                 d.setDefaultBackground(false);
                 d.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
                 d.setShadowed(false);
-                d.setSeeThrough(false);
+                // (03/12, vu en jeu) la bulle et le texte sont des lettres du MEME plan : avec la profondeur, le jeu ne
+                // savait pas laquelle dessiner devant et des lettres disparaissaient (z-fighting). En "see-through", il
+                // dessine dans l'ordre, sans profondeur : la bulle d'abord, le texte par-dessus.
+                d.setSeeThrough(true);
                 d.setLineWidth(400);
                 d.setAlignment(TextDisplay.TextAlignment.LEFT);
                 d.setBrightness(new Display.Brightness(15, 15));

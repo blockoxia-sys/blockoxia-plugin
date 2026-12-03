@@ -40,6 +40,10 @@ commands:
     usage: /cosmetique <nom|retirer>
     permission: blockoxia.cosmetics.test
     aliases: [cosmetiques, cosm]
+  calendrier:
+    description: "Le calendrier de l'Avent : une case par jour de decembre (devs : /calendrier recharger)"
+    usage: /calendrier
+    aliases: [avent, calendar]
   nouveautes:
     description: "Revoir le panneau des nouveautes du serveur (devs : /nouveautes recharger)"
     usage: /nouveautes

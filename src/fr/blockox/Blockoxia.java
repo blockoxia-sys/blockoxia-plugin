@@ -52,6 +52,7 @@ public final class Blockoxia extends JavaPlugin {
         CosmeticsModule cosmetics = new CosmeticsModule(this);
         cosmetics.enable();
         new BoutiqueModule(this, gems, cosmetics).enable();
+        new fr.blockox.calendrier.CalendrierModule(this, gems).enable();   // le calendrier de l'Avent (03/12)
         new DevCreatif(this).enable();
         new DecoTool(this).enable();
         new fr.blockox.staff.VitrineSacs(this).enable();   // les 10 sacs de la Prison sur des PNJ (02/12)
