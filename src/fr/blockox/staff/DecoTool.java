@@ -1720,5 +1720,25 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                   - {modele: gob_jambe_g, os: jambe_g}
                   - {modele: gob_haut, os: haut}
                   - {modele: gob_tete, os: tete}
+              # DEUX GOBELINS GUERRIERS QUI SE BATTENT (le socle de la Faction, a la place de Sire Arthus ; Meox,
+              # 04/12 : « pour faire comprendre au joueur que c'est du fight faction ») : l'un frappe, l'autre pare
+              # (bruit du bouclier, etincelles), puis ils echangent. Face a face sur l'axe avant-arriere du decor, a
+              # 2 blocs l'un de l'autre (gobelin_combat.py).
+              gobelins_combat:
+                rev: 1
+                echelle: 1.4
+                hauteur-centre: 0.7
+                clip: combat
+                parties:
+                  - {modele: gobc_a_jambes, os: a_jambes}
+                  - {modele: gobc_a_corps, os: a_corps}
+                  - {modele: gobc_a_bras_d, os: a_bras_d}
+                  - {modele: gobc_a_bras_g, os: a_bras_g}
+                  - {modele: gobc_a_tete, os: a_tete}
+                  - {modele: gobc_b_jambes, os: b_jambes}
+                  - {modele: gobc_b_corps, os: b_corps}
+                  - {modele: gobc_b_bras_d, os: b_bras_d}
+                  - {modele: gobc_b_bras_g, os: b_bras_g}
+                  - {modele: gobc_b_tete, os: b_tete}
             """;
 }

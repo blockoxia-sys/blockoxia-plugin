@@ -45,9 +45,13 @@ final class DecoAnimation {
     private record Key(int t, Quaternionf q, Vector3f c) {
     }
 
-    /** next[t] : la cle a viser quand le cycle passe au tick t (-1 : rien a envoyer) ; hits : les chocs (tick, point
-     * du modele). */
-    private record Clip(int duration, Map<String, Key[]> bones, Map<String, int[]> next, List<double[]> hits) {
+    /** Un choc : son tick, son point (unites du modele), sa sorte (null : une pioche dans la pierre ; "bouclier" : une
+     * epee qui frappe un bouclier, les gobelins de la Faction). */
+    private record Hit(int t, double x, double y, double z, String kind) {
+    }
+
+    /** next[t] : la cle a viser quand le cycle passe au tick t (-1 : rien a envoyer) ; hits : les chocs. */
+    private record Clip(int duration, Map<String, Key[]> bones, Map<String, int[]> next, List<Hit> hits) {
     }
 
     private static final int TURN = 20;              // un demi-tour : 1 seconde
@@ -122,12 +126,12 @@ final class DecoAnimation {
                     bones.put(p.getKey(), keys);
                     next.put(p.getKey(), nx);
                 }
-                List<double[]> hits = new ArrayList<>();
+                List<Hit> hits = new ArrayList<>();
                 if (c.has("chocs")) {
                     for (JsonElement h : c.getAsJsonArray("chocs")) {
                         JsonArray a = h.getAsJsonArray();
-                        hits.add(new double[]{a.get(0).getAsDouble(), a.get(1).getAsDouble(), a.get(2).getAsDouble(),
-                                a.get(3).getAsDouble()});
+                        hits.add(new Hit(a.get(0).getAsInt(), a.get(1).getAsDouble(), a.get(2).getAsDouble(),
+                                a.get(3).getAsDouble(), a.size() > 4 ? a.get(4).getAsString() : null));
                     }
                 }
                 clips.put(e.getKey(), new Clip(duration, bones, next, hits));
@@ -257,8 +261,8 @@ final class DecoAnimation {
                     send(p.entity, target, dt, g.scale);
                 }
             }
-            for (double[] h : clip.hits()) {
-                if ((int) h[0] == tau) {
+            for (Hit h : clip.hits()) {
+                if (h.t() == tau) {
                     hit(first, h, g.scale);
                 }
             }
@@ -279,13 +283,21 @@ final class DecoAnimation {
     /** Le coup de pioche touche : des eclats et un bruit. Sous la pointe, de l'air = le rocher a rubis du modele
      * (gob_rocher, pas un vrai bloc) : des eclats de pierre ET de rubis, le choc de la pierre et le tintement d'un
      * cristal. Sinon (le gobelin pose contre un vrai bloc) : les eclats de ce bloc. */
-    private void hit(ItemDisplay d, double[] h, float scale) {
+    private void hit(ItemDisplay d, Hit h, float scale) {
         Location c = d.getLocation();
         double rad = Math.toRadians(c.getYaw());
-        double x = (8 - h[1]) / 16 * scale, y = (h[2] - 8) / 16 * scale, z = (8 - h[3]) / 16 * scale;
+        double x = (8 - h.x()) / 16 * scale, y = (h.y() - 8) / 16 * scale, z = (8 - h.z()) / 16 * scale;
         Location at = new Location(c.getWorld(), c.getX() + x * Math.cos(rad) - z * Math.sin(rad), c.getY() + y,
                 c.getZ() + x * Math.sin(rad) + z * Math.cos(rad));
         World w = at.getWorld();
+        if ("bouclier".equals(h.kind())) {
+            // l'epee frappe le bouclier : le bruit d'un bouclier qui pare, et des etincelles (Meox, 04/12 : « qu'on
+            // comprenne que c'est du fight faction »)
+            w.spawnParticle(Particle.CRIT, at, 10, 0.08, 0.12, 0.08, 0.25);
+            w.playSound(at, org.bukkit.Sound.ITEM_SHIELD_BLOCK, org.bukkit.SoundCategory.NEUTRAL, 0.6f,
+                    0.9f + (float) Math.random() * 0.2f);
+            return;
+        }
         Block b = w.getBlockAt(at.getBlockX(), (int) Math.floor(at.getY() - 0.05), at.getBlockZ());
         boolean rock = b.getType().isAir() || b.getType() == org.bukkit.Material.BARRIER;
         BlockData data = rock ? STONE : b.getBlockData();

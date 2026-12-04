@@ -49,6 +49,8 @@ public final class HubNpcs implements Listener {
             RED = 0xFF6B6B, VIOLET = 0xB9A6FF, ORANGE = 0xFF9A3C;
     // le centre de la place ronde (son bord d'or va de x -34 a 34 et de z -173 a -111) : les PNJ le regardent
     private static final double CENTER_X = 0.5, CENTER_Z = -141.5;
+    // (Meox, 04/12 : « deux gobelins qui se fight a la place de Steve ») : ce PNJ-la est invisible, le combat le remplace
+    private static final String FIGHT = "faction";
 
     /** skinId : le skin du pack (outils/personnages, 02/12) ; who : le nom du personnage, ecrit sous son titre. */
     private record Npc(String id, int x, int z, String title, int color, String hint, Material hand, UUID skin,
@@ -144,7 +146,18 @@ public final class HubNpcs implements Listener {
                 // aucun texte flottant au-dessus (Meox, 03/12) : la banniere du podium dit deja le mode ; null cache
                 // aussi le « NPC » que le jeu ecrit sous un mannequin
                 m.setDescription(null);
-                m.getEquipment().setItemInMainHand(new ItemStack(n.hand()));
+                if (FIGHT.equals(n.id())) {
+                    // la Faction : deux gobelins qui se battent (le decor gobelins_combat, pose par /deco plan
+                    // gobelins) prennent la place de Sire Arthus ; lui reste la, INVISIBLE et grossi, pour qu'un clic
+                    // sur le combat dise toujours ce qu'est la Faction
+                    m.setInvisible(true);
+                    var scale = m.getAttribute(org.bukkit.attribute.Attribute.SCALE);
+                    if (scale != null) {
+                        scale.setBaseValue(2.0);
+                    }
+                } else {
+                    m.getEquipment().setItemInMainHand(new ItemStack(n.hand()));
+                }
                 m.getPersistentDataContainer().set(key, PersistentDataType.STRING, n.id());
             });
             made.setBodyYaw(yaw);                       // le corps aussi (un mannequin ne le tourne pas tout seul)
