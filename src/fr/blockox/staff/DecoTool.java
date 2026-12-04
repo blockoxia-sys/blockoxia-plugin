@@ -1740,5 +1740,63 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                   - {modele: gobc_b_bras_d, os: b_bras_d}
                   - {modele: gobc_b_bras_g, os: b_bras_g}
                   - {modele: gobc_b_tete, os: b_tete}
+              # les objets du hub v2, comme la planche de GPT (Meox, 04/12) : 4 lampadaires a lanterne doree, les bacs
+              # a buisson, la vasque et le pot de cypres (Blockoxia_Pack/modeles_deco/hub_objets.py)
+              lampadaire_hub_bois:
+                rev: 1
+                hauteur-centre: 1.5
+                boite: [5, -16, 5, 11, 54, 11]
+                lumiere: [[8, 40, 8]]
+                parties:
+                  - {modele: lampadaire_hub_bois}
+                  - {modele: lampadaire_hub_bois_haut, decalage: [0, 3, 0]}
+              lampadaire_hub_or:
+                rev: 1
+                hauteur-centre: 1.5
+                boite: [5, -16, 5, 11, 56, 11]
+                lumiere: [[8, 40, 8]]
+                parties:
+                  - {modele: lampadaire_hub_or}
+                  - {modele: lampadaire_hub_or_haut, decalage: [0, 3, 0]}
+              lampadaire_hub_marbre:
+                rev: 1
+                hauteur-centre: 1.5
+                boite: [5, -16, 5, 11, 56, 11]
+                lumiere: [[8, 40, 8]]
+                parties:
+                  - {modele: lampadaire_hub_marbre}
+                  - {modele: lampadaire_hub_marbre_haut, decalage: [0, 3, 0]}
+              lampadaire_hub_sombre:
+                rev: 1
+                hauteur-centre: 1.5
+                boite: [5, -16, 5, 11, 55, 11]
+                lumiere: [[8, 40, 8]]
+                parties:
+                  - {modele: lampadaire_hub_sombre}
+                  - {modele: lampadaire_hub_sombre_haut, decalage: [0, 3, 0]}
+              bac_buisson:
+                rev: 1
+                hauteur-centre: 1.5
+                boite: [0.5, -16, 0.5, 15.5, 9.5, 15.5]
+                parties:
+                  - {modele: bac_buisson}
+              bac_fleurs:
+                rev: 1
+                hauteur-centre: 1.5
+                boite: [0.5, -16, 0.5, 15.5, 9.5, 15.5]
+                parties:
+                  - {modele: bac_fleurs}
+              vasque_fleurs:
+                rev: 1
+                hauteur-centre: 1.5
+                boite: [3, -16, 3, 13, 15, 13]
+                parties:
+                  - {modele: vasque_fleurs}
+              pot_cypres:
+                rev: 1
+                hauteur-centre: 1.5
+                boite: [2, -16, 2, 14, 32, 14]
+                parties:
+                  - {modele: pot_cypres}
             """;
 }
