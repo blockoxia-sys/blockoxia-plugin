@@ -56,15 +56,17 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
     /** rot : l'orientation du morceau (quaternion x, y, z, w, repere de l'entite) ou null ; axisVec et center : un axe
      * quelconque et le point par ou il passe (en blocs, repere de l'entite) pour la balance d'un morceau oriente. */
     private record Part(String model, String anim, String axis, double[] pivot, double amplitude, double period,
-                        double[] offset, float[] rot, double[] axisVec, double[] center) {
+                        double[] offset, float[] rot, double[] axisVec, double[] center, String bone) {
     }
 
     /** scale : la taille (1 = celle de Blockbench) ; boxes : les boites de barrieres ; portal : le monde ou envoie le
      * portail (ou null), portalMessage : ce qu'il dit s'il n'envoie nulle part (la Prison, bientot), portalZone : ou il
-     * faut entrer (unites de Blockbench). */
+     * faut entrer (unites de Blockbench). clip / walk : un decor anime par images cles (DecoAnimation : les gobelins),
+     * chaque morceau suit son os (Part.bone). */
     private record Deco(String name, double centerHeight, List<double[]> boxes, List<Part> parts, Particle particle,
                         Color color, double[] zone, double perSecond, List<double[]> lights, double scale, String portal,
-                        String portalMessage, double[] portalZone, boolean glowing) {
+                        String portalMessage, double[] portalZone, boolean glowing, String clip,
+                        DecoAnimation.Walk walk) {
     }
 
     private final JavaPlugin plugin;
@@ -80,7 +82,10 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
         this.blocksKey = new NamespacedKey(plugin, "deco_barrieres");
     }
 
+    private DecoAnimation anim;
+
     public void enable() {
+        anim = new DecoAnimation(plugin);
         load();
         if (plugin.getCommand("deco") != null) {
             plugin.getCommand("deco").setExecutor(this);
@@ -222,13 +227,19 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                             nums(m.get("pivot"), 3, new double[]{8, 8, 8}), num(m.get("amplitude"), 5), num(m.get("periode"), 3),
                             nums(m.get("decalage"), 3, new double[]{0, 0, 0}),
                             r == null ? null : new float[]{(float) r[0], (float) r[1], (float) r[2], (float) r[3]},
-                            m.get("axe") instanceof List<?> ? nums(m.get("axe"), 3, null) : null, nums(m.get("centre"), 3, null)));
+                            m.get("axe") instanceof List<?> ? nums(m.get("axe"), 3, null) : null, nums(m.get("centre"), 3, null),
+                            m.get("os") == null ? null : String.valueOf(m.get("os"))));
                 }
             } else {
                 parts.add(new Part(name, c.getString("animation"), c.getString("axe", "y"),
                         nums(c.getList("pivot"), 3, new double[]{8, 8, 8}), c.getDouble("amplitude", 5), c.getDouble("periode", 3),
-                        new double[]{0, 0, 0}, null, null, null));
+                        new double[]{0, 0, 0}, null, null, null, null));
             }
+            // un decor anime par images cles (les gobelins) : son clip, ou sa marche (aller-retour devant lui)
+            ConfigurationSection mv = c.getConfigurationSection("marche");
+            DecoAnimation.Walk walk = mv == null ? null : new DecoAnimation.Walk(mv.getDouble("longueur", 6),
+                    Math.max(0.2, mv.getDouble("vitesse", 0.85)), mv.getDouble("pause", 3), mv.getString("clip", "marche"),
+                    mv.getString("repos", "repos_marche"));
             Particle particle = null;
             Color color = null;
             double[] zone = null;
@@ -264,7 +275,8 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             decos.put(name, new Deco(name, c.getDouble("hauteur-centre", 0.5), boxes, parts, particle, color, zone, perSecond,
                     lights, c.getDouble("echelle", 1.0), portal == null ? null : portal.getString("monde"),
                     portal == null ? null : portal.getString("message"),
-                    nums(c.getList("zone-portail"), 6, new double[0]), c.getBoolean("lumineux", false)));
+                    nums(c.getList("zone-portail"), 6, new double[0]), c.getBoolean("lumineux", false),
+                    c.getString("clip"), walk));
         }
     }
 
@@ -446,6 +458,9 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             if (plan != null) {
                 pdc.set(planKey, PersistentDataType.STRING, plan);
             }
+            if (deco.walk() != null) {
+                anim.mark(e, at);                     // le marcheur part de la et y revient
+            }
         });
     }
 
@@ -529,7 +544,13 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
         java.util.Set<Long> chunks = new java.util.HashSet<>();
         for (Object o : yml.getList("decors", List.of())) {
             if (o instanceof List<?> row && row.size() >= 5) {
-                chunks.add(((long) ((int) num(row.get(1), 0) >> 4) << 32) | (((int) num(row.get(3), 0) >> 4) & 0xFFFFFFFFL));
+                // les chunks voisins aussi : un gobelin qui marche a pu changer de chunk
+                for (int dx = -1; dx <= 1; dx++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        chunks.add(((long) (((int) num(row.get(1), 0) >> 4) + dx) << 32)
+                                | ((((int) num(row.get(3), 0) >> 4) + dz) & 0xFFFFFFFFL));
+                    }
+                }
             }
         }
         int n = 0;
@@ -1023,6 +1044,13 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                 }
                 int index = partOf(d);
                 Part part = index < deco.parts().size() ? deco.parts().get(index) : null;
+                if (part != null && part.bone() != null && (deco.clip() != null || deco.walk() != null)) {
+                    // anime par images cles (les gobelins) : DecoAnimation s'en charge, a chaque tick
+                    String g = d.getPersistentDataContainer().get(groupKey, PersistentDataType.STRING);
+                    anim.track(d, g != null ? g : d.getUniqueId().toString(), part.bone(), deco.scale(), deco.clip(),
+                            deco.walk());
+                    continue;
+                }
                 boolean animated = part != null && part.anim() != null;
                 boolean leaves = index == 0 && deco.particle() != null;
                 if (!animated && !leaves) {
@@ -1641,28 +1669,53 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
               buisson_rond:
                 echelle: 1.2
                 hauteur-centre: 0.6
-              # les GOBELINS (Meox, 04/12 : « mets les gobelins en jeu, il m'en faut plusieurs ») : le gobelin du menu
-              # Echap (Blockoxia_Pack/modeles_deco/gobelin_jeu.py), modele a l'echelle 1/2 : echelle 1,4 = un petit
-              # gobelin (la tete a 1,3 bloc, le sac d'or a 1,7). gobelin_pioche : les bras et la pioche se balancent
-              # autour des epaules (il pioche).
+              # les GOBELINS (Meox, 04/12 : « mets les gobelins en jeu, il m'en faut plusieurs », puis « qu'ils
+              # marchent, qu'ils tapent mieux, un IDLE ») : le gobelin du menu Echap coupe en morceaux (un par os) et
+              # anime par images cles (Blockoxia_Pack/modeles_deco/gobelin_anime.py ; DecoAnimation). Echelle 1,4 = un
+              # petit gobelin (la tete a 1,3 bloc, le sac d'or a 1,7).
+              #   gobelin, gobelin_noel : il respire, regarde a droite, a gauche
+              #   gobelin_pioche : il leve la pioche et l'abat dans le sol, 1 bloc devant lui (eclats et bruit)
+              #   gobelin_marche : allers-retours de "longueur" blocs devant lui ; a chaque bout il s'arrete (repos)
               gobelin:
+                rev: 2
                 echelle: 1.4
                 hauteur-centre: 0.7
                 boite: [4, 0, 3, 12, 18, 15]
-              gobelin_noel:
-                echelle: 1.4
-                hauteur-centre: 0.7
-                boite: [4, 0, 3, 12, 18, 15]
-              gobelin_marche:
-                echelle: 1.4
-                hauteur-centre: 0.7
-                boite: [4, 0, 3, 12, 18, 15]
-              gobelin_pioche:
-                echelle: 1.4
-                hauteur-centre: 0.7
-                boite: [4, 0, 3, 12, 18, 15]
+                clip: repos
                 parties:
-                  - {modele: gobelin_pioche_corps}
-                  - {modele: gobelin_pioche_bras, animation: balance, axe: x, pivot: [8, 10.16, 6.84], amplitude: 12, periode: 2}
+                  - {modele: gob_jambes, os: jambes}
+                  - {modele: gob_haut, os: haut}
+                  - {modele: gob_tete, os: tete}
+              gobelin_noel:
+                rev: 2
+                echelle: 1.4
+                hauteur-centre: 0.7
+                boite: [4, 0, 3, 12, 18, 15]
+                clip: repos
+                parties:
+                  - {modele: gob_jambes, os: jambes}
+                  - {modele: gob_haut, os: haut}
+                  - {modele: gob_tete_noel, os: tete}
+              gobelin_pioche:
+                rev: 2
+                echelle: 1.4
+                hauteur-centre: 0.7
+                boite: [4, 0, 3, 12, 18, 15]
+                clip: pioche
+                parties:
+                  - {modele: gob_jambes, os: jambes}
+                  - {modele: gob_corps, os: corps}
+                  - {modele: gob_bras, os: bras}
+                  - {modele: gob_tete, os: tete}
+              gobelin_marche:
+                rev: 2
+                echelle: 1.4
+                hauteur-centre: 0.7
+                marche: {longueur: 6, vitesse: 0.85, pause: 3, clip: marche, repos: repos_marche}
+                parties:
+                  - {modele: gob_jambe_d, os: jambe_d}
+                  - {modele: gob_jambe_g, os: jambe_g}
+                  - {modele: gob_haut, os: haut}
+                  - {modele: gob_tete, os: tete}
             """;
 }

@@ -86,6 +86,11 @@ def build():
         z.write(HERE / "plugin.yml", "plugin.yml")
         for cls in out.rglob("*.class"):
             z.write(cls, cls.relative_to(out).as_posix())
+        # les fichiers poses a cote du code (ex. staff/gobelins_anim.json, les animations des gobelins) : le plugin
+        # les lit dans son propre jar, au meme chemin
+        for res in (HERE / "src").rglob("*"):
+            if res.is_file() and res.suffix != ".java":
+                z.write(res, res.relative_to(HERE / "src").as_posix())
     if "--sans-pose" in sys.argv:
         print("plugin compile :", jar)
         return
