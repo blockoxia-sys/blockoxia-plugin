@@ -711,6 +711,7 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             Map.entry("coffre_commun", "Coffre commun"), Map.entry("coffre_rare", "Coffre rare"),
             Map.entry("coffre_legendaire", "Coffre légendaire"), Map.entry("coffre_peu_commun", "Coffre peu commun"),
             Map.entry("coffre_epique", "Coffre épique"), Map.entry("coffre_mythique", "Coffre mythique"),
+            Map.entry("coffre_celeste", "Coffre céleste (flotte, rubis qui tournent)"),
             Map.entry("lucky_box", "Lucky box (néon)"), Map.entry("lucky_or", "Lucky box or"),
             Map.entry("lucky_glace", "Lucky box glace"), Map.entry("lucky_nuit", "Lucky box nuit"),
             Map.entry("lucky_cadeau", "Lucky box cadeau de Noël"), Map.entry("cle_commun", "Clé commune (tourne)"), Map.entry("cle_peu_commun", "Clé peu commune (tourne)"),
@@ -1560,6 +1561,15 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
               coffre_mythique:
                 boite: [-1, 0, 1, 17, 17, 15]
                 particules: {type: END_ROD, zone: [1, 12, 2, 15, 19, 14], par-seconde: 1.2}
+              # le COFFRE CELESTE (Meox, 04/12) : le coffre mythique qui FLOTTE, une couronne de cristaux de rubis qui
+              # TOURNE autour (Blockoxia_Pack/modeles_deco/coffre_celeste.py)
+              coffre_celeste:
+                hauteur-centre: 1.3
+                boite: [-1, 0, 1, 17, 17, 15]
+                particules: {type: END_ROD, zone: [-6, 2, -6, 22, 22, 22], par-seconde: 1.5}
+                parties:
+                  - {modele: coffre_mythique, animation: flotte, amplitude: 1.2, periode: 3}
+                  - {modele: anneau_rubis, animation: tourne, axe: y, periode: 9}
               # la lucky box : elle flotte, tourne, brille comme un neon (lumineux), et scintille. Elle se GAGNE en
               # jouant, jamais contre de l'argent reel (regles de Mojang).
               lucky_box:
