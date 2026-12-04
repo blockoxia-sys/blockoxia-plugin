@@ -40,3 +40,24 @@ ile_arene.schem (Sponge v3, FAWE 2.16.3) : l'ARENE (le colisee : gradins rouges,
 Les deux : SANS la mer de nuages (la laine blanche et la neige des nuages sont enlevees du fichier) ; leurs pointes de
 roche descendent jusqu'a y 40-42, dans la mer de nuages. Pas d'entites, pas de blocs a donnees.
 Remettre une ile a sa place exacte : //schem load ile_dome  puis  //paste -o -a  (meme chose avec ile_arene).
+
+ile_temple_chinois.schem (Sponge v2, Paper 26.3) : l'ile du TEMPLE CHINOIS de Matheo (serveur de terraforming, 04/12).
+- Dessus : le grand temple a 3 etages (piliers rouges a chapiteaux d'or, murs de terre cuite blanche, fenetres en
+  trappes de paletuvier et de bouleau, bandes de grenouilles-lumiere ocre, toits verts en bois tordu aux coins releves)
+  et ses 2 dependances en U (rez-de-chaussee + petit etage), le sol en acacia, les allees et escaliers de pierre.
+  Dessous : la roche de l'ile (beton vert, quartz, terres cuites, pierre).
+- Taille : 185 x 124 x 177 blocs (largeur x hauteur x profondeur), 576 215 blocs, 80 types de blocs.
+  Pas d'entites, pas de blocs a donnees (aucun panneau, coffre ou tete). Feuilles d'azalee en "persistent=true".
+- Point d'accroche : le SOL DU TEMPLE, au milieu de l'avancee avant (entre les deux rangees de piliers de la facade).
+  L'ile descend de 84 blocs sous ce point et le toit du 3e etage monte de 39 blocs au-dessus ; elle s'etend de
+  114 blocs vers l'avant (cote facade) et 70 vers l'arriere, 90 et 86 sur les cotes.
+- Boite d'origine sur le serveur de terraforming : du coin (98, 62, -114) au coin (282, 185, 62).
+  Verifiee bloc par bloc avec une sauvegarde du monde.
+
+Coller (joueur en jeu, avec WorldEdit/FAWE) :
+1. Copier le fichier dans plugins/FastAsyncWorldEdit/schematics/ (ou plugins/WorldEdit/schematics/).
+2. Se placer la ou doit se trouver le sol devant le temple (au moins 90 blocs au-dessus du sol, et ~190 blocs de place
+   autour). La facade du temple regarde vers l'OUEST (x negatifs) ; pour la tourner : //rotate 90 (ou 180, 270) apres
+   le //schem load et avant le //paste.
+3. //schem load ile_temple_chinois  puis  //paste -a   (-a = ne colle pas l'air, rien autour n'est efface)
+   //undo annule. (//paste -o -a la remet aux coordonnees d'origine du serveur de terraforming.)
