@@ -1792,10 +1792,13 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                 boite: [2.5, -16, 2.5, 13.5, 20.1, 13.5]
                 parties:
                   - {modele: vasque_fleurs}
+              # Meox, 04/12 : « plus gros le pot » (Matheo construit le hub a la main, en blocs) : x 1,5 ; le sol du modele
+              # est 1,5 bloc sous son centre, donc hauteur-centre = 1,5 x l'echelle
               pot_cypres:
-                rev: 2
-                hauteur-centre: 1.5
-                boite: [2, -16, 2, 14, 31.5, 14]
+                rev: 3
+                echelle: 1.5
+                hauteur-centre: 2.25
+                boite: [2, -16, 2, 14, 31.9, 14]
                 parties:
                   - {modele: pot_cypres}
             """;
