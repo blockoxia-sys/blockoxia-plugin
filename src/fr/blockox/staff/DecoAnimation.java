@@ -273,7 +273,12 @@ final class DecoAnimation {
         d.setTransformation(new Transformation(c, q, new Vector3f(s, s, s), new Quaternionf()));
     }
 
-    /** Le coup de pioche touche le sol : des eclats du bloc touche et son bruit. */
+    private static final BlockData STONE = org.bukkit.Material.STONE.createBlockData();
+    private static final BlockData RUBY = org.bukkit.Material.REDSTONE_BLOCK.createBlockData();
+
+    /** Le coup de pioche touche : des eclats et un bruit. Sous la pointe, de l'air = le rocher a rubis du modele
+     * (gob_rocher, pas un vrai bloc) : des eclats de pierre ET de rubis, le choc de la pierre et le tintement d'un
+     * cristal. Sinon (le gobelin pose contre un vrai bloc) : les eclats de ce bloc. */
     private void hit(ItemDisplay d, double[] h, float scale) {
         Location c = d.getLocation();
         double rad = Math.toRadians(c.getYaw());
@@ -282,10 +287,16 @@ final class DecoAnimation {
                 c.getZ() + x * Math.sin(rad) + z * Math.cos(rad));
         World w = at.getWorld();
         Block b = w.getBlockAt(at.getBlockX(), (int) Math.floor(at.getY() - 0.05), at.getBlockZ());
-        BlockData data = b.getType().isAir() ? org.bukkit.Material.STONE.createBlockData() : b.getBlockData();
-        w.spawnParticle(Particle.BLOCK, at.clone().add(0, 0.05, 0), 10, 0.12, 0.05, 0.12, 0.08, data);
-        w.playSound(at, data.getSoundGroup().getHitSound(), org.bukkit.SoundCategory.BLOCKS, 0.55f,
-                0.75f + (float) Math.random() * 0.2f);
+        boolean rock = b.getType().isAir() || b.getType() == org.bukkit.Material.BARRIER;
+        BlockData data = rock ? STONE : b.getBlockData();
+        Location p = at.clone().add(0, 0.05, 0);
+        w.spawnParticle(Particle.BLOCK, p, 8, 0.12, 0.05, 0.12, 0.08, data);
+        float pitch = 0.75f + (float) Math.random() * 0.2f;
+        w.playSound(at, data.getSoundGroup().getHitSound(), org.bukkit.SoundCategory.BLOCKS, 0.55f, pitch);
+        if (rock) {
+            w.spawnParticle(Particle.BLOCK, p, 5, 0.1, 0.06, 0.1, 0.1, RUBY);
+            w.playSound(at, org.bukkit.Sound.BLOCK_AMETHYST_BLOCK_HIT, org.bukkit.SoundCategory.BLOCKS, 0.5f, pitch + 0.4f);
+        }
     }
 
     // ---------- le marcheur ----------

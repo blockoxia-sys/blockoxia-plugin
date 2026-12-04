@@ -1674,7 +1674,8 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
               # anime par images cles (Blockoxia_Pack/modeles_deco/gobelin_anime.py ; DecoAnimation). Echelle 1,4 = un
               # petit gobelin (la tete a 1,3 bloc, le sac d'or a 1,7).
               #   gobelin, gobelin_noel : il respire, regarde a droite, a gauche
-              #   gobelin_pioche : il leve la pioche et l'abat dans le sol, 1 bloc devant lui (eclats et bruit)
+              #   gobelin_pioche : il leve la pioche et l'abat sur un ROCHER A RUBIS pose devant lui (gob_rocher, un
+              #     morceau fixe ; Meox : « il faudrait qu'il mine quelque chose ») : eclats de pierre et de rubis, bruit
               #   gobelin_marche : allers-retours de "longueur" blocs devant lui ; a chaque bout il s'arrete (repos)
               gobelin:
                 rev: 2
@@ -1697,16 +1698,18 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                   - {modele: gob_haut, os: haut}
                   - {modele: gob_tete_noel, os: tete}
               gobelin_pioche:
-                rev: 2
+                rev: 3
                 echelle: 1.4
                 hauteur-centre: 0.7
                 boite: [4, 0, 3, 12, 18, 15]
+                boites: [[4, 0, -11.5, 15.5, 7, -1.5]]
                 clip: pioche
                 parties:
                   - {modele: gob_jambes, os: jambes}
                   - {modele: gob_corps, os: corps}
                   - {modele: gob_bras, os: bras}
                   - {modele: gob_tete, os: tete}
+                  - {modele: gob_rocher, os: rocher}
               gobelin_marche:
                 rev: 2
                 echelle: 1.4
