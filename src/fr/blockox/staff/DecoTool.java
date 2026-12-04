@@ -716,7 +716,8 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
             Map.entry("lucky_cadeau", "Lucky box cadeau de Noël"), Map.entry("cle_commun", "Clé commune (tourne)"), Map.entry("cle_peu_commun", "Clé peu commune (tourne)"),
             Map.entry("cle_rare", "Clé rare (tourne)"), Map.entry("cle_epique", "Clé épique (tourne)"),
             Map.entry("cle_legendaire", "Clé légendaire (tourne)"), Map.entry("cle_mythique", "Clé mythique (tourne)"), Map.entry("portail_survie", "Portail Survie"),
-            Map.entry("portail_creatif", "Portail Créatif"), Map.entry("portail_prison", "Portail Prison"),
+            Map.entry("portail_creatif", "Portail Créatif"), Map.entry("portail_prison", "Portail Prison"), Map.entry("trou_survie", "Trou de lumière (Survie)"),
+            Map.entry("trou_creatif", "Trou de lumière (Créatif)"),
             // le pack mapping (01/12)
             Map.entry("colonne_base", "Colonne : base"), Map.entry("colonne_fut", "Colonne : fût (s'empile)"),
             Map.entry("colonne_chapiteau", "Colonne : chapiteau"), Map.entry("pilier_quartz", "Pilier en quartz (s'empile)"),
@@ -1801,5 +1802,27 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                 boite: [2, -16, 2, 14, 31.9, 14]
                 parties:
                   - {modele: pot_cypres}
+              # le TROU DE LUMIERE (Meox, 04/12 : « tu sautes dans le trou brillant et HOP tu es TP ») : creuser un trou
+              # de 3 x 3 blocs et 4 de profondeur (le fond : un bloc plein), poser le decor sur le bloc du MILIEU, a hauteur
+              # des pieds. Echelle 1,5 ; le dessus du sol du modele (y = 30) au ras des pieds : hauteur-centre =
+              # -(30 - 8) x 1,5 / 16. On part quand on est tombe d'un bloc et demi (zone-portail, sous y = 22).
+              trou_survie:
+                echelle: 1.5
+                hauteur-centre: -2.0625
+                lumiere: [[8, 20, 8]]
+                particules: {type: END_ROD, zone: [-6, -10, -6, 22, 14, 22], par-seconde: 2}
+                portail: {monde: survie}
+                zone-portail: [-8, -16, -8, 24, 22, 24]
+                parties:
+                  - {modele: trou_lumiere}
+              trou_creatif:
+                echelle: 1.5
+                hauteur-centre: -2.0625
+                lumiere: [[8, 20, 8]]
+                particules: {type: END_ROD, zone: [-6, -10, -6, 22, 14, 22], par-seconde: 2}
+                portail: {monde: creatif}
+                zone-portail: [-8, -16, -8, 24, 22, 24]
+                parties:
+                  - {modele: trou_lumiere}
             """;
 }
