@@ -1641,5 +1641,28 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
               buisson_rond:
                 echelle: 1.2
                 hauteur-centre: 0.6
+              # les GOBELINS (Meox, 04/12 : « mets les gobelins en jeu, il m'en faut plusieurs ») : le gobelin du menu
+              # Echap (Blockoxia_Pack/modeles_deco/gobelin_jeu.py), modele a l'echelle 1/2 : echelle 1,4 = un petit
+              # gobelin (la tete a 1,3 bloc, le sac d'or a 1,7). gobelin_pioche : les bras et la pioche se balancent
+              # autour des epaules (il pioche).
+              gobelin:
+                echelle: 1.4
+                hauteur-centre: 0.7
+                boite: [4, 0, 3, 12, 18, 15]
+              gobelin_noel:
+                echelle: 1.4
+                hauteur-centre: 0.7
+                boite: [4, 0, 3, 12, 18, 15]
+              gobelin_marche:
+                echelle: 1.4
+                hauteur-centre: 0.7
+                boite: [4, 0, 3, 12, 18, 15]
+              gobelin_pioche:
+                echelle: 1.4
+                hauteur-centre: 0.7
+                boite: [4, 0, 3, 12, 18, 15]
+                parties:
+                  - {modele: gobelin_pioche_corps}
+                  - {modele: gobelin_pioche_bras, animation: balance, axe: x, pivot: [8, 10.16, 6.84], amplitude: 12, periode: 2}
             """;
 }
