@@ -29,3 +29,14 @@ Coller (joueur en jeu, avec WorldEdit/FAWE) :
 1. Copier le fichier dans plugins/FastAsyncWorldEdit/schematics/ (ou plugins/WorldEdit/schematics/).
 2. //schem load ile_moulin  puis  //paste -a  : le coin (x, y, z les plus petits) de l'ile arrive a tes pieds.
    //paste -o -a  la remet EXACTEMENT a sa place au hub (ses coordonnees d'origine sont dans le fichier). //undo annule.
+
+ILES RETIREES DU HUB (Meox, 04/12 : « des iles qu'on ne voit pas : garde-les en schematic et enleve-les du serveur, ce
+sera plus optimise »). Gardees ici, a l'identique (verifiees bloc par bloc avec une sauvegarde du 04/12, 00 h 32) :
+ile_dome.schem (Sponge v3, FAWE 2.16.3) : le PALAIS AU GRAND DOME VERT (cuivre oxyde, lignes d'or), ses 4 tours a petits
+  domes, les cerisiers, le parvis quadrille d'or. 132 x 141 x 131 blocs, 431 414 blocs. Boite d'origine : du coin
+  (120, 40, 42) au coin (251, 180, 172).
+ile_arene.schem (Sponge v3, FAWE 2.16.3) : l'ARENE (le colisee : gradins rouges, mats a fanions, les 2 grandes epees, la
+  statue). 127 x 125 x 139 blocs, 433 633 blocs. Boite d'origine : du coin (-63, 42, 143) au coin (63, 166, 281).
+Les deux : SANS la mer de nuages (la laine blanche et la neige des nuages sont enlevees du fichier) ; leurs pointes de
+roche descendent jusqu'a y 40-42, dans la mer de nuages. Pas d'entites, pas de blocs a donnees.
+Remettre une ile a sa place exacte : //schem load ile_dome  puis  //paste -o -a  (meme chose avec ile_arene).
