@@ -61,3 +61,15 @@ Coller (joueur en jeu, avec WorldEdit/FAWE) :
    le //schem load et avant le //paste.
 3. //schem load ile_temple_chinois  puis  //paste -a   (-a = ne colle pas l'air, rien autour n'est efface)
    //undo annule. (//paste -o -a la remet aux coordonnees d'origine du serveur de terraforming.)
+
+TOURS FLOTTANTES RETIREES DU HUB (Meox, 04/12 18 h : « enleve les 4 tours flottantes mais pas les iles »). Ce sont les
+kiosques a dome (vert en cuivre, ou dore) poses sur un grand pilier de quartz veine d'emeraude rouge (build_tours.py,
+deplacees par ecarter_tours.py et replacer_tours.py). Gardees ici a l'identique (verifiees bloc par bloc avec une
+sauvegarde du 04/12, 18 h 02), SANS les nuages (la laine blanche et la neige sont enlevees du fichier) :
+  tour_or_ouest.schem   (dome dore)  boite du coin (-59, 16, -87)   au coin (-40, 156, -70)   20 x 141 x 18
+  tour_verte_est.schem  (dome vert)  boite du coin (41, 15, -87)    au coin (59, 156, -70)    19 x 142 x 18
+  tour_verte_loin.schem (dome vert)  boite du coin (-88, 37, -136)  au coin (-70, 162, -117)  19 x 126 x 20
+  tour_or_loin.schem    (dome dore)  boite du coin (87, 35, -157)   au coin (105, 162, -137)  19 x 128 x 21
+Les bancs de nuages sous les deux tours du fond (tour_verte_loin, tour_or_loin) sont restes en place, rebouches la ou
+le pilier passait. Pas d'entites, pas de blocs a donnees.
+Remettre une tour a sa place exacte : //schem load tour_or_ouest  puis  //paste -o -a  (meme chose pour les autres).
