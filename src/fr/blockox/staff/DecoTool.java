@@ -1841,90 +1841,90 @@ public final class DecoTool implements CommandExecutor, TabCompleter {
                   - {modele: trou_lumiere}
               # les NAINS A LUNETTES (Meox, 05/12, d'apres sa planche : Blockoxia_Pack/modeles_deco/nains.py) : le corps
               # fixe, la tete qui regarde a gauche et a droite (balance autour du cou), la lanterne qui se balance au
-              # bout du poing. Echelle 1,4 comme les gobelins (un nain fait 1,4 bloc, la hallebarde du garde 2). rev 2 : le corps v3
-              # (corps de joueur, grosse tete) remplace l'ancien nain trapu.
+              # bout du poing. rev 3 : les nains TRAPUS de sa planche de face
+              # (05/12), echelle 1,5 : un nain fait 1,2 bloc.
               nain_mineur:
-                echelle: 1.4
-                rev: 2
-                hauteur-centre: 0.7
-                boite: [5, 0, 5, 11, 17, 11]
+                echelle: 1.5
+                rev: 3
+                hauteur-centre: 0.75
+                boite: [5, 0, 5, 11, 14, 11]
                 parties:
                   - {modele: nain_mineur_corps}
-                  - {modele: nain_mineur_tete, animation: balance, axe: y, pivot: [8, 11, 8], amplitude: 9, periode: 5}
+                  - {modele: nain_mineur_tete, animation: balance, axe: y, pivot: [8, 8.3, 8], amplitude: 9, periode: 5}
               nain_forgeron:
-                echelle: 1.4
-                rev: 2
-                hauteur-centre: 0.7
-                boite: [5, 0, 5, 11, 17, 11]
+                echelle: 1.5
+                rev: 3
+                hauteur-centre: 0.75
+                boite: [5, 0, 5, 11, 14, 11]
                 boites: [[3.5, 0, 0.5, 11, 5.4, 4]]
                 parties:
                   - {modele: nain_forgeron_corps}
-                  - {modele: nain_forgeron_tete, animation: balance, axe: y, pivot: [8, 11, 8], amplitude: 7, periode: 5.6}
+                  - {modele: nain_forgeron_tete, animation: balance, axe: y, pivot: [8, 8.3, 8], amplitude: 7, periode: 5.6}
               nain_cartographe:
-                echelle: 1.4
-                rev: 2
-                hauteur-centre: 0.7
-                boite: [5, 0, 5, 11, 17, 11]
+                echelle: 1.5
+                rev: 3
+                hauteur-centre: 0.75
+                boite: [5, 0, 5, 11, 14, 11]
                 parties:
                   - {modele: nain_cartographe_corps}
-                  - {modele: nain_cartographe_tete, animation: balance, axe: x, pivot: [8, 11, 8], amplitude: 5, periode: 4.2}
+                  - {modele: nain_cartographe_tete, animation: balance, axe: x, pivot: [8, 8.3, 8], amplitude: 5, periode: 4.2}
               nain_garde:
-                echelle: 1.4
-                rev: 2
-                hauteur-centre: 0.7
-                boite: [5, 0, 5, 11, 17, 11]
+                echelle: 1.5
+                rev: 3
+                hauteur-centre: 0.75
+                boite: [5, 0, 5, 11, 14, 11]
                 parties:
                   - {modele: nain_garde_corps}
-                  - {modele: nain_garde_tete, animation: balance, axe: y, pivot: [8, 11, 8], amplitude: 12, periode: 6.4}
+                  - {modele: nain_garde_tete, animation: balance, axe: y, pivot: [8, 8.3, 8], amplitude: 12, periode: 6.4}
               nain_archer:
-                echelle: 1.4
-                rev: 2
-                hauteur-centre: 0.7
-                boite: [5, 0, 5, 11, 17, 11]
+                echelle: 1.5
+                rev: 3
+                hauteur-centre: 0.75
+                boite: [5, 0, 5, 11, 14, 11]
                 parties:
                   - {modele: nain_archer_corps}
-                  - {modele: nain_archer_tete, animation: balance, axe: y, pivot: [8, 11, 8], amplitude: 10, periode: 4.8}
+                  - {modele: nain_archer_tete, animation: balance, axe: y, pivot: [8, 8.3, 8], amplitude: 10, periode: 4.8}
               nain_explorateur:
-                echelle: 1.4
-                rev: 2
-                hauteur-centre: 0.7
-                boite: [5, 0, 5, 11, 17, 11]
+                echelle: 1.5
+                rev: 3
+                hauteur-centre: 0.75
+                boite: [5, 0, 5, 11, 14, 11]
                 parties:
                   - {modele: nain_explorateur_corps}
-                  - {modele: nain_explorateur_tete, animation: balance, axe: y, pivot: [8, 11, 8], amplitude: 9, periode: 5.2}
-                  - {modele: nain_explorateur_lanterne, animation: balance, axe: x, pivot: [11.37, 6.87, 5.63], amplitude: 7, periode: 2.6}
+                  - {modele: nain_explorateur_tete, animation: balance, axe: y, pivot: [8, 8.3, 8], amplitude: 9, periode: 5.2}
+                  - {modele: nain_explorateur_lanterne, animation: balance, axe: x, pivot: [11.23, 4.9, 5.65], amplitude: 7, periode: 2.6}
               nain_alchimiste:
-                echelle: 1.4
-                rev: 2
-                hauteur-centre: 0.7
-                boite: [5, 0, 5, 11, 17, 11]
+                echelle: 1.5
+                rev: 3
+                hauteur-centre: 0.75
+                boite: [5, 0, 5, 11, 14, 11]
                 parties:
                   - {modele: nain_alchimiste_corps}
-                  - {modele: nain_alchimiste_tete, animation: balance, axe: z, pivot: [8, 11, 8], amplitude: 6, periode: 4.4}
+                  - {modele: nain_alchimiste_tete, animation: balance, axe: z, pivot: [8, 8.3, 8], amplitude: 6, periode: 4.4}
               nain_mecanicien:
-                echelle: 1.4
-                rev: 2
-                hauteur-centre: 0.7
-                boite: [5, 0, 5, 11, 17, 11]
+                echelle: 1.5
+                rev: 3
+                hauteur-centre: 0.75
+                boite: [5, 0, 5, 11, 14, 11]
                 parties:
                   - {modele: nain_mecanicien_corps}
-                  - {modele: nain_mecanicien_tete, animation: balance, axe: y, pivot: [8, 11, 8], amplitude: 9, periode: 5.8}
+                  - {modele: nain_mecanicien_tete, animation: balance, axe: y, pivot: [8, 8.3, 8], amplitude: 9, periode: 5.8}
               nain_lanternier:
-                echelle: 1.4
-                rev: 2
-                hauteur-centre: 0.7
-                boite: [5, 0, 5, 11, 17, 11]
+                echelle: 1.5
+                rev: 3
+                hauteur-centre: 0.75
+                boite: [5, 0, 5, 11, 14, 11]
                 parties:
                   - {modele: nain_lanternier_corps}
-                  - {modele: nain_lanternier_tete, animation: balance, axe: y, pivot: [8, 11, 8], amplitude: 9, periode: 5}
-                  - {modele: nain_lanternier_lanterne, animation: balance, axe: x, pivot: [4.63, 6.87, 5.63], amplitude: 7, periode: 2.8}
+                  - {modele: nain_lanternier_tete, animation: balance, axe: y, pivot: [8, 8.3, 8], amplitude: 9, periode: 5}
+                  - {modele: nain_lanternier_lanterne, animation: balance, axe: x, pivot: [4.77, 4.9, 5.65], amplitude: 7, periode: 2.8}
               nain_noble:
-                echelle: 1.4
-                rev: 2
-                hauteur-centre: 0.7
-                boite: [5, 0, 5, 11, 17, 11]
+                echelle: 1.5
+                rev: 3
+                hauteur-centre: 0.75
+                boite: [5, 0, 5, 11, 14, 11]
                 parties:
                   - {modele: nain_noble_corps}
-                  - {modele: nain_noble_tete, animation: balance, axe: y, pivot: [8, 11, 8], amplitude: 6, periode: 7}
+                  - {modele: nain_noble_tete, animation: balance, axe: y, pivot: [8, 8.3, 8], amplitude: 6, periode: 7}
             """;
 }
